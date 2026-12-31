@@ -1,0 +1,79 @@
+[
+  {
+    "id": 0,
+    "name": "ItemTemplate 0",
+    "backgroundColor": "#1d2a5b",
+    "underlayColor": "#ebf2ff",
+    "bottomColor": "#787c9c",
+    "topColor": "#ebf2ff",
+    "leftColor": "#a6b0c9",
+    "rightColor": "#c6d0e4",
+    "overlayColor": "#bac2d4"
+  },
+  {
+    "id": 1,
+    "name": "ItemTemplate 1",
+    "backgroundColor": "#1d2a5b",
+    "underlayColor": "#ff8b8b",
+    "bottomColor": "#a11c0d",
+    "topColor": "#ff8b8b",
+    "leftColor": "#c82013",
+    "rightColor": "#ff5e5e",
+    "overlayColor": "#ed3430"
+  },
+  {
+    "id": 2,
+    "name": "ItemTemplate 2",
+    "backgroundColor": "#1d2a5b",
+    "underlayColor": "#ffff54",
+    "bottomColor": "#cf8e05",
+    "topColor": "#ffff54",
+    "leftColor": "#ecaa1f",
+    "rightColor": "#fdf14a",
+    "overlayColor": "#f6d134"
+  },
+  {
+    "id": 3,
+    "name": "ItemTemplate 3",
+    "backgroundColor": "#1d2a5b",
+    "underlayColor": "#6cff7a",
+    "bottomColor": "#008c21",
+    "topColor": "#6cff7a",
+    "leftColor": "#08a02c",
+    "rightColor": "#1cd33c",
+    "overlayColor": "#14c328"
+  },
+  {
+    "id": 4,
+    "name": "ItemTemplate 4",
+    "backgroundColor": "#1d2a5b",
+    "underlayColor": "#4db2ff",
+    "bottomColor": "#1e3dbd",
+    "topColor": "#4db2ff",
+    "leftColor": "#2a4cd8",
+    "rightColor": "#1198ff",
+    "overlayColor": "#2c65f4"
+  },
+  {
+    "id": 5,
+    "name": "ItemTemplate 5",
+    "backgroundColor": "#1d2a5b",
+    "underlayColor": "#ff90ff",
+    "bottomColor": "#982ce1",
+    "topColor": "#ff90ff",
+    "leftColor": "#ad40e7",
+    "rightColor": "#ee7ffa",
+    "overlayColor": "#c85aef"
+  },
+  {
+    "id": 6,
+    "name": "ItemTemplate 6",
+    "backgroundColor": "#1d2a5b",
+    "underlayColor": "#ffe75f",
+    "bottomColor": "#d8591b",
+    "topColor": "#ffe75f",
+    "leftColor": "#e97a21",
+    "rightColor": "#ffc852",
+    "overlayColor": "#ffa632"
+  }
+]

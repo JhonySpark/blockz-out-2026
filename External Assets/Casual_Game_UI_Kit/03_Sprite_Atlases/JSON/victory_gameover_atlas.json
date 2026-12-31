@@ -1,0 +1,134 @@
+{
+  "atlas": "victory_gameover_atlas.png",
+  "category": "Victory & Game Over",
+  "width": 800,
+  "height": 816,
+  "sprites": [
+    {
+      "name": "vgo_pause_panel",
+      "atlas": "victory_gameover_atlas.png",
+      "x": 8,
+      "y": 8,
+      "width": 320,
+      "height": 310,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 32,
+        "right": 32,
+        "top": 72,
+        "bottom": 32
+      }
+    },
+    {
+      "name": "vgo_victory_panel",
+      "atlas": "victory_gameover_atlas.png",
+      "x": 336,
+      "y": 8,
+      "width": 380,
+      "height": 290,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "vgo_gameover_panel",
+      "atlas": "victory_gameover_atlas.png",
+      "x": 8,
+      "y": 326,
+      "width": 360,
+      "height": 256,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "vgo_score_summary",
+      "atlas": "victory_gameover_atlas.png",
+      "x": 376,
+      "y": 326,
+      "width": 284,
+      "height": 122,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "vgo_level_complete_card",
+      "atlas": "victory_gameover_atlas.png",
+      "x": 8,
+      "y": 590,
+      "width": 320,
+      "height": 92,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "vgo_retry_continue_pair",
+      "atlas": "victory_gameover_atlas.png",
+      "x": 336,
+      "y": 590,
+      "width": 300,
+      "height": 62,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "vgo_resume_btn",
+      "atlas": "victory_gameover_atlas.png",
+      "x": 8,
+      "y": 690,
+      "width": 228,
+      "height": 60,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "vgo_restart_btn",
+      "atlas": "victory_gameover_atlas.png",
+      "x": 244,
+      "y": 690,
+      "width": 228,
+      "height": 58,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "vgo_menu_btn",
+      "atlas": "victory_gameover_atlas.png",
+      "x": 480,
+      "y": 690,
+      "width": 228,
+      "height": 56,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "vgo_best_score_strip",
+      "atlas": "victory_gameover_atlas.png",
+      "x": 8,
+      "y": 758,
+      "width": 224,
+      "height": 48,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  ]
+}

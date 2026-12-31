@@ -1,0 +1,32 @@
+[
+  {
+    "id": 0,
+    "name": "BonusItemTemplate 0",
+    "sprite": "item-1.png"
+  },
+  {
+    "id": 1,
+    "name": "BonusItemTemplate 1",
+    "sprite": "item-2.png"
+  },
+  {
+    "id": 2,
+    "name": "BonusItemTemplate 2",
+    "sprite": "item-3.png"
+  },
+  {
+    "id": 3,
+    "name": "BonusItemTemplate 3",
+    "sprite": "item-4.png"
+  },
+  {
+    "id": 4,
+    "name": "BonusItemTemplate 4",
+    "sprite": "item-5.png"
+  },
+  {
+    "id": 5,
+    "name": "BonusItemTemplate 5",
+    "sprite": "item-6.png"
+  }
+]

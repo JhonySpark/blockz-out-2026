@@ -1,0 +1,464 @@
+{
+  "atlas": "buttons_atlas.png",
+  "category": "Buttons",
+  "width": 656,
+  "height": 640,
+  "sprites": [
+    {
+      "name": "btn_large_hero",
+      "atlas": "buttons_atlas.png",
+      "x": 8,
+      "y": 8,
+      "width": 280,
+      "height": 78,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_square_utility",
+      "atlas": "buttons_atlas.png",
+      "x": 296,
+      "y": 8,
+      "width": 68,
+      "height": 68,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_circular_icon",
+      "atlas": "buttons_atlas.png",
+      "x": 372,
+      "y": 8,
+      "width": 68,
+      "height": 68,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_icon_home",
+      "atlas": "buttons_atlas.png",
+      "x": 448,
+      "y": 8,
+      "width": 64,
+      "height": 64,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_icon_map",
+      "atlas": "buttons_atlas.png",
+      "x": 520,
+      "y": 8,
+      "width": 64,
+      "height": 64,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_icon_shop",
+      "atlas": "buttons_atlas.png",
+      "x": 8,
+      "y": 94,
+      "width": 64,
+      "height": 64,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_pause_toggle",
+      "atlas": "buttons_atlas.png",
+      "x": 80,
+      "y": 94,
+      "width": 64,
+      "height": 64,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_sound_toggle",
+      "atlas": "buttons_atlas.png",
+      "x": 152,
+      "y": 94,
+      "width": 64,
+      "height": 64,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_retry_refresh",
+      "atlas": "buttons_atlas.png",
+      "x": 224,
+      "y": 94,
+      "width": 64,
+      "height": 64,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_primary_sky",
+      "atlas": "buttons_atlas.png",
+      "x": 296,
+      "y": 94,
+      "width": 200,
+      "height": 62,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_secondary_pearl",
+      "atlas": "buttons_atlas.png",
+      "x": 8,
+      "y": 166,
+      "width": 200,
+      "height": 62,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_accent_turquoise",
+      "atlas": "buttons_atlas.png",
+      "x": 216,
+      "y": 166,
+      "width": 200,
+      "height": 62,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_reward_sunny",
+      "atlas": "buttons_atlas.png",
+      "x": 424,
+      "y": 166,
+      "width": 200,
+      "height": 62,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_reward_chest",
+      "atlas": "buttons_atlas.png",
+      "x": 8,
+      "y": 236,
+      "width": 244,
+      "height": 62,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_split_icon_label",
+      "atlas": "buttons_atlas.png",
+      "x": 260,
+      "y": 236,
+      "width": 224,
+      "height": 60,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_purchase_price",
+      "atlas": "buttons_atlas.png",
+      "x": 8,
+      "y": 306,
+      "width": 224,
+      "height": 60,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_upgrade_level",
+      "atlas": "buttons_atlas.png",
+      "x": 240,
+      "y": 306,
+      "width": 220,
+      "height": 60,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_confirm_mint",
+      "atlas": "buttons_atlas.png",
+      "x": 8,
+      "y": 374,
+      "width": 184,
+      "height": 58,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_cancel_coral",
+      "atlas": "buttons_atlas.png",
+      "x": 200,
+      "y": 374,
+      "width": 184,
+      "height": 58,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_wide_banner",
+      "atlas": "buttons_atlas.png",
+      "x": 8,
+      "y": 440,
+      "width": 320,
+      "height": 58,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_pill_soft",
+      "atlas": "buttons_atlas.png",
+      "x": 336,
+      "y": 440,
+      "width": 196,
+      "height": 56,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_close_x",
+      "atlas": "buttons_atlas.png",
+      "x": 540,
+      "y": 440,
+      "width": 56,
+      "height": 56,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_help_info",
+      "atlas": "buttons_atlas.png",
+      "x": 8,
+      "y": 506,
+      "width": 56,
+      "height": 56,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_arrow_left",
+      "atlas": "buttons_atlas.png",
+      "x": 72,
+      "y": 506,
+      "width": 56,
+      "height": 56,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_arrow_right",
+      "atlas": "buttons_atlas.png",
+      "x": 136,
+      "y": 506,
+      "width": 56,
+      "height": 56,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_arrow_up_down",
+      "atlas": "buttons_atlas.png",
+      "x": 200,
+      "y": 506,
+      "width": 56,
+      "height": 56,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "btn_back_arrow",
+      "atlas": "buttons_atlas.png",
+      "x": 264,
+      "y": 506,
+      "width": 144,
+      "height": 52,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_text_outline",
+      "atlas": "buttons_atlas.png",
+      "x": 416,
+      "y": 506,
+      "width": 180,
+      "height": 50,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_skip_quiet",
+      "atlas": "buttons_atlas.png",
+      "x": 8,
+      "y": 570,
+      "width": 152,
+      "height": 48,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 26,
+        "right": 26,
+        "top": 18,
+        "bottom": 22
+      }
+    },
+    {
+      "name": "btn_small_compact",
+      "atlas": "buttons_atlas.png",
+      "x": 168,
+      "y": 570,
+      "width": 124,
+      "height": 44,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  ]
+}

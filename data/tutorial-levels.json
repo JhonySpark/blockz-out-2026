@@ -1,0 +1,334 @@
+[
+  {
+    "id": "TutorialLevel1",
+    "name": "TutorialLevel1",
+    "rows": 5,
+    "columns": 5,
+    "levelType": "Classic",
+    "targets": [
+      {
+        "type": "score",
+        "bonusItemId": null,
+        "amount": 1000
+      }
+    ],
+    "grid": [
+      {
+        "cells": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "bonusItems": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "disabled": [
+          true,
+          true,
+          false,
+          true,
+          true
+        ],
+        "highlighted": [
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      {
+        "cells": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "bonusItems": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "disabled": [
+          true,
+          true,
+          false,
+          true,
+          true
+        ],
+        "highlighted": [
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      {
+        "cells": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "bonusItems": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "disabled": [
+          true,
+          true,
+          false,
+          true,
+          true
+        ],
+        "highlighted": [
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      {
+        "cells": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "bonusItems": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "disabled": [
+          true,
+          true,
+          false,
+          true,
+          true
+        ],
+        "highlighted": [
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      {
+        "cells": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "bonusItems": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "disabled": [
+          true,
+          true,
+          false,
+          true,
+          true
+        ],
+        "highlighted": [
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      }
+    ]
+  },
+  {
+    "id": "TutorialLevel2",
+    "name": "TutorialLevel2",
+    "rows": 5,
+    "columns": 5,
+    "levelType": "Classic",
+    "targets": [
+      {
+        "type": "score",
+        "bonusItemId": null,
+        "amount": 1000
+      }
+    ],
+    "grid": [
+      {
+        "cells": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "bonusItems": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "disabled": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "highlighted": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "cells": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "bonusItems": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "disabled": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "highlighted": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "cells": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "bonusItems": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "disabled": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "highlighted": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "cells": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "bonusItems": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "disabled": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "highlighted": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "cells": [
+          -1,
+          -1,
+          -1,
+          -1,
+          -1
+        ],
+        "bonusItems": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "disabled": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "highlighted": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    ]
+  }
+]

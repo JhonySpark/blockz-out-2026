@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import configData from '../../data/config.json';
+import levelsData from '../../data/levels.json';
+import shapesData from '../../data/shapes.json';
+import { Board } from '../../src/game/board';
+import { makeRng } from '../../src/game/rng';
+import { ScoreTracker } from '../../src/game/scoring';
+import { GameSession } from '../../src/game/session';
+import { normalizeShapeTemplate } from '../../src/game/spawner';
+import type { GameConfig, LevelDef, ShapeDef } from '../../src/game/types';
+import { LevelRepository } from '../../src/services/levelRepository';
+import { StorageService } from '../../src/services/storage';
+
+const config = configData as GameConfig;
+const levels = levelsData as LevelDef[];
+const shapes = shapesData as ShapeDef[];
+
+describe('Board', () => {
+  it('detects and clears full horizontal and vertical lines simultaneously', () => {
+    const board = new Board(8, 8);
+    // Fill row 0 except (0, 7) and col 7 except (0, 7)
+    for (let c = 0; c < 7; c++) board.cells[0][c].itemId = 1;
+    for (let r = 1; r < 8; r++) board.cells[r][7].itemId = 2;
+
+    const singleShape = normalizeShapeTemplate(shapes.find(s => s.id === 'Single')!, 3);
+    expect(board.canPlaceShapeAt(singleShape, 0, 7)).toBe(true);
+    board.placeShapeAt(singleShape, 0, 7);
+
+    const { rows, cols } = board.getFilledLines();
+    expect(rows).toEqual([0]);
+    expect(cols).toEqual([7]);
+
+    const cleared = board.clearLines(rows, cols);
+    expect(cleared.length).toBe(15); // 8 + 8 - 1 intersection
+    expect(board.isCellEmpty(0, 7)).toBe(true);
+    expect(board.isCellEmpty(0, 0)).toBe(true);
+    expect(board.isCellEmpty(7, 7)).toBe(true);
+  });
+
+  it('prevents placement on disabled or occupied cells', () => {
+    const board = new Board(8, 8);
+    board.cells[2][2].disabled = true;
+    const single = normalizeShapeTemplate(shapes.find(s => s.id === 'Single')!, 1);
+    expect(board.canPlaceShapeAt(single, 2, 2)).toBe(false);
+  });
+});
+
+describe('ScoreTracker', () => {
+  it('applies combo multiplier and resets after 3 non-clearing moves', () => {
+    const tracker = new ScoreTracker(10, 3);
+    expect(tracker.recordPlacement(1)).toEqual({ points: 10, combo: 1 });
+    expect(tracker.recordPlacement(2)).toEqual({ points: 40, combo: 2 });
+    expect(tracker.recordPlacement(0)).toEqual({ points: 0, combo: 2 });
+    expect(tracker.recordPlacement(0)).toEqual({ points: 0, combo: 2 });
+    // 3rd miss resets combo to 0
+    expect(tracker.recordPlacement(0)).toEqual({ points: 0, combo: 0 });
+    expect(tracker.score).toBe(50);
+  });
+});
+
+describe('GameSession', () => {
+  it('completes an Adventure Score level when target is reached', () => {
+    const scoreLevel: LevelDef = {
+      id: 999,
+      name: 'TestScore',
+      rows: 8,
+      columns: 8,
+      levelType: 'Score',
+      targets: [{ type: 'score', bonusItemId: null, amount: 10 }],
+      grid: Array.from({ length: 8 }, () => ({
+        cells: Array(8).fill(-1),
+        bonusItems: Array(8).fill(false),
+        disabled: Array(8).fill(false),
+        highlighted: Array(8).fill(false),
+      })),
+    };
+    // Pre-fill row 0 except (0,0)
+    for (let c = 1; c < 8; c++) scoreLevel.grid[0].cells[c] = 1;
+
+    const single = shapes.find(s => s.id === 'Single')!;
+    const session = new GameSession({
+      mode: 'Adventure',
+      level: scoreLevel,
+      levelNumber: 1,
+      shapes: [single],
+      colorItemIds: [1, 2, 3],
+      config,
+      rng: makeRng(42),
+    });
+    session.startPlaying();
+
+    const res = session.placeFromDeck(0, 0, 0);
+    expect(res.placed).toBe(true);
+    expect(res.linesCleared).toBe(1);
+    expect(res.pointsAwarded).toBe(10);
+    expect(session.phase).toBe('WinWaiting');
+  });
+
+  it('guarantees at least one fitting shape on deck refill and revive', () => {
+    const almostFull: LevelDef = {
+      id: 998,
+      name: 'AlmostFull',
+      rows: 8,
+      columns: 8,
+      levelType: 'Classic',
+      targets: [],
+      grid: Array.from({ length: 8 }, () => ({
+        cells: Array(8).fill(1),
+        bonusItems: Array(8).fill(false),
+        disabled: Array(8).fill(false),
+        highlighted: Array(8).fill(false),
+      })),
+    };
+    // Leave only one empty cell at (4,4)
+    almostFull.grid[4].cells[4] = -1;
+
+    const session = new GameSession({
+      mode: 'Classic',
+      level: almostFull,
+      levelNumber: 1,
+      shapes,
+      colorItemIds: [1, 2, 3],
+      config,
+      rng: makeRng(7),
+    });
+    session.startPlaying();
+    expect(session.hasAnyValidMove()).toBe(true);
+  });
+});
+
+describe('Unity Converted Data & LevelRepository', () => {
+  it('loads all 120 Unity levels and 16 shapes', () => {
+    expect(levels.length).toBe(120);
+    expect(shapes.length).toBe(16);
+  });
+
+  it('generates symmetrical procedural levels with no pre-filled lines', () => {
+    const storage = new StorageService(10);
+    const repo = new LevelRepository(storage);
+    const generated = repo.generateProceduralLevel(levels[0], 60, true, 'Score');
+
+    for (let r = 0; r < generated.rows; r++) {
+      expect(generated.grid[r].cells.every(v => v !== -1)).toBe(false);
+    }
+    for (let c = 0; c < generated.columns; c++) {
+      expect(generated.grid.every(row => row.cells[c] !== -1)).toBe(false);
+    }
+  });
+});

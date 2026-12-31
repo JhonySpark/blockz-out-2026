@@ -1,0 +1,308 @@
+{
+  "atlas": "icons_atlas.png",
+  "category": "Icons",
+  "width": 608,
+  "height": 528,
+  "sprites": [
+    {
+      "name": "ico_health",
+      "atlas": "icons_atlas.png",
+      "x": 8,
+      "y": 8,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_heart",
+      "atlas": "icons_atlas.png",
+      "x": 112,
+      "y": 8,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_energy",
+      "atlas": "icons_atlas.png",
+      "x": 216,
+      "y": 8,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_coin",
+      "atlas": "icons_atlas.png",
+      "x": 320,
+      "y": 8,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_gem",
+      "atlas": "icons_atlas.png",
+      "x": 424,
+      "y": 8,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_star",
+      "atlas": "icons_atlas.png",
+      "x": 8,
+      "y": 112,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_key",
+      "atlas": "icons_atlas.png",
+      "x": 112,
+      "y": 112,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_inventory",
+      "atlas": "icons_atlas.png",
+      "x": 216,
+      "y": 112,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_equipment",
+      "atlas": "icons_atlas.png",
+      "x": 320,
+      "y": 112,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_skills",
+      "atlas": "icons_atlas.png",
+      "x": 424,
+      "y": 112,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_settings",
+      "atlas": "icons_atlas.png",
+      "x": 8,
+      "y": 216,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_audio",
+      "atlas": "icons_atlas.png",
+      "x": 112,
+      "y": 216,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_music",
+      "atlas": "icons_atlas.png",
+      "x": 216,
+      "y": 216,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_controls",
+      "atlas": "icons_atlas.png",
+      "x": 320,
+      "y": 216,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_map",
+      "atlas": "icons_atlas.png",
+      "x": 424,
+      "y": 216,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_quests",
+      "atlas": "icons_atlas.png",
+      "x": 8,
+      "y": 320,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_checkpoint",
+      "atlas": "icons_atlas.png",
+      "x": 112,
+      "y": 320,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_achievements",
+      "atlas": "icons_atlas.png",
+      "x": 216,
+      "y": 320,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_locked",
+      "atlas": "icons_atlas.png",
+      "x": 320,
+      "y": 320,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_notifications",
+      "atlas": "icons_atlas.png",
+      "x": 424,
+      "y": 320,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_navigation",
+      "atlas": "icons_atlas.png",
+      "x": 8,
+      "y": 424,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_rewards",
+      "atlas": "icons_atlas.png",
+      "x": 112,
+      "y": 424,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_time",
+      "atlas": "icons_atlas.png",
+      "x": 216,
+      "y": 424,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_lives",
+      "atlas": "icons_atlas.png",
+      "x": 320,
+      "y": 424,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ico_home",
+      "atlas": "icons_atlas.png",
+      "x": 424,
+      "y": 424,
+      "width": 96,
+      "height": 96,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  ]
+}

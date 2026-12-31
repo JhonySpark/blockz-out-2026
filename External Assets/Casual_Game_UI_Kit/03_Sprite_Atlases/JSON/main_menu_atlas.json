@@ -1,0 +1,212 @@
+{
+  "atlas": "main_menu_atlas.png",
+  "category": "Main Menu",
+  "width": 960,
+  "height": 1008,
+  "sprites": [
+    {
+      "name": "mm_backdrop_panel",
+      "atlas": "main_menu_atlas.png",
+      "x": 8,
+      "y": 8,
+      "width": 320,
+      "height": 400,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 36,
+        "right": 36,
+        "top": 36,
+        "bottom": 36
+      }
+    },
+    {
+      "name": "mm_cloud_panel",
+      "atlas": "main_menu_atlas.png",
+      "x": 336,
+      "y": 8,
+      "width": 360,
+      "height": 360,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 40,
+        "right": 40,
+        "top": 40,
+        "bottom": 40
+      }
+    },
+    {
+      "name": "mm_exit_confirm",
+      "atlas": "main_menu_atlas.png",
+      "x": 8,
+      "y": 416,
+      "width": 340,
+      "height": 210,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 32,
+        "right": 32,
+        "top": 68,
+        "bottom": 32
+      }
+    },
+    {
+      "name": "mm_title_crest",
+      "atlas": "main_menu_atlas.png",
+      "x": 356,
+      "y": 416,
+      "width": 460,
+      "height": 152,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "slice9": {
+        "left": 48,
+        "right": 48,
+        "top": 38,
+        "bottom": 38
+      }
+    },
+    {
+      "name": "mm_logo_frame",
+      "atlas": "main_menu_atlas.png",
+      "x": 8,
+      "y": 634,
+      "width": 380,
+      "height": 108,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "mm_save_slot_active",
+      "atlas": "main_menu_atlas.png",
+      "x": 396,
+      "y": 634,
+      "width": 340,
+      "height": 108,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "mm_save_slot_empty",
+      "atlas": "main_menu_atlas.png",
+      "x": 8,
+      "y": 750,
+      "width": 340,
+      "height": 108,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "mm_profile_badge",
+      "atlas": "main_menu_atlas.png",
+      "x": 356,
+      "y": 750,
+      "width": 240,
+      "height": 76,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "mm_play_btn",
+      "atlas": "main_menu_atlas.png",
+      "x": 604,
+      "y": 750,
+      "width": 248,
+      "height": 74,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "mm_continue_btn",
+      "atlas": "main_menu_atlas.png",
+      "x": 8,
+      "y": 866,
+      "width": 240,
+      "height": 62,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "mm_newgame_btn",
+      "atlas": "main_menu_atlas.png",
+      "x": 256,
+      "y": 866,
+      "width": 240,
+      "height": 62,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "mm_settings_btn",
+      "atlas": "main_menu_atlas.png",
+      "x": 504,
+      "y": 866,
+      "width": 220,
+      "height": 58,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "mm_credits_btn",
+      "atlas": "main_menu_atlas.png",
+      "x": 732,
+      "y": 866,
+      "width": 220,
+      "height": 54,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "mm_exit_btn",
+      "atlas": "main_menu_atlas.png",
+      "x": 8,
+      "y": 936,
+      "width": 220,
+      "height": 54,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "mm_selection_marker",
+      "atlas": "main_menu_atlas.png",
+      "x": 236,
+      "y": 936,
+      "width": 48,
+      "height": 48,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  ]
+}

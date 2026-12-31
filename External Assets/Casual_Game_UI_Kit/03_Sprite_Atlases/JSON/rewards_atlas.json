@@ -1,0 +1,152 @@
+{
+  "atlas": "rewards_atlas.png",
+  "category": "Rewards",
+  "width": 672,
+  "height": 640,
+  "sprites": [
+    {
+      "name": "rwd_treasure_window",
+      "atlas": "rewards_atlas.png",
+      "x": 8,
+      "y": 8,
+      "width": 340,
+      "height": 248,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_trophy_pedestal",
+      "atlas": "rewards_atlas.png",
+      "x": 356,
+      "y": 8,
+      "width": 140,
+      "height": 146,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_daily_card",
+      "atlas": "rewards_atlas.png",
+      "x": 504,
+      "y": 8,
+      "width": 112,
+      "height": 136,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_achievement_frame",
+      "atlas": "rewards_atlas.png",
+      "x": 8,
+      "y": 264,
+      "width": 112,
+      "height": 112,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_completion_seal",
+      "atlas": "rewards_atlas.png",
+      "x": 128,
+      "y": 264,
+      "width": 108,
+      "height": 108,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_star_trio",
+      "atlas": "rewards_atlas.png",
+      "x": 244,
+      "y": 264,
+      "width": 240,
+      "height": 102,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_achievement_card",
+      "atlas": "rewards_atlas.png",
+      "x": 8,
+      "y": 384,
+      "width": 356,
+      "height": 92,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_coin_panel",
+      "atlas": "rewards_atlas.png",
+      "x": 372,
+      "y": 384,
+      "width": 224,
+      "height": 76,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_gem_panel",
+      "atlas": "rewards_atlas.png",
+      "x": 8,
+      "y": 484,
+      "width": 224,
+      "height": 76,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_streak_tracker",
+      "atlas": "rewards_atlas.png",
+      "x": 240,
+      "y": 484,
+      "width": 276,
+      "height": 68,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_summary_footer",
+      "atlas": "rewards_atlas.png",
+      "x": 8,
+      "y": 568,
+      "width": 344,
+      "height": 64,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "rwd_unlock_ribbon",
+      "atlas": "rewards_atlas.png",
+      "x": 360,
+      "y": 568,
+      "width": 240,
+      "height": 52,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  ]
+}
