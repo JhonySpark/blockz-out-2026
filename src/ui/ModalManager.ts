@@ -13,10 +13,9 @@ const POWER_CATALOG: Array<{ id: PowerUpId; name: string; icon: string; border: 
 ];
 
 const MODE_LABELS: Array<{ id: CanonicalMode; label: string }> = [
-  { id: 'Classic', label: 'Clássico' },
-  { id: 'GemsOut', label: 'Gems Out' },
   { id: 'TimeAttack', label: 'Time Attack' },
   { id: 'StarHunter', label: 'Star Hunter' },
+  { id: 'GemsOut', label: 'Gems Out' },
 ];
 
 /**
