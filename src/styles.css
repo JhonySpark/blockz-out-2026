@@ -1,0 +1,65 @@
+@font-face {
+  font-family: 'Lilita One';
+  src: url('../assets/gui-pro/LilitaOne-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+html, body {
+  font-family: 'Lilita One', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.gui-modal-btn {
+  font-family: 'Lilita One', 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: 0.4px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  transition: transform 0.08s ease;
+}
+
+.gui-modal-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.gui-modal-title {
+  margin: 0;
+  font-family: 'Lilita One', 'Segoe UI', system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 0.4px;
+  color: #ffffff;
+  white-space: nowrap;
+  text-align: center;
+  text-shadow:
+    -2px -2px 0 #040b18,
+     2px -2px 0 #040b18,
+    -2px  2px 0 #040b18,
+     2px  2px 0 #040b18,
+     0px  4px 0 #040b18;
+}
+
+@keyframes gui-spin-pulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    filter: drop-shadow(0 0 6px rgba(255, 216, 61, 0.55));
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.1);
+    filter: drop-shadow(0 0 18px rgba(255, 216, 61, 0.95));
+  }
+}
+
+.gui-spin-ready {
+  animation: gui-spin-pulse 1.05s ease-in-out infinite;
+  opacity: 1;
+  cursor: pointer;
+}
+
+.gui-spin-disabled {
+  transform: translate(-50%, -50%) scale(0.96);
+  opacity: 0.42;
+  filter: grayscale(0.75);
+  cursor: not-allowed;
+}

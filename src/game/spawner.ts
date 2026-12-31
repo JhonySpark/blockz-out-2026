@@ -48,6 +48,25 @@ export function normalizeShapeTemplate(
   };
 }
 
+/** Rotates a normalized DeckShape 90 degrees clockwise. */
+export function rotateShapeCW(shape: DeckShape): DeckShape {
+  if (shape.blocks.length === 0) return shape;
+  const oldH = shape.height;
+  const rotatedBlocks: ShapeBlock[] = shape.blocks.map(b => ({
+    row: b.col,
+    col: oldH - 1 - b.row,
+    itemId: b.itemId,
+    bonusItemId: b.bonusItemId,
+  }));
+  return {
+    uid: shape.uid,
+    templateId: shape.templateId,
+    blocks: rotatedBlocks,
+    width: shape.height,
+    height: shape.width,
+  };
+}
+
 export interface SpawnerContext {
   mode: GameMode;
   levelType: LevelType;

@@ -1,9 +1,10 @@
 import { Board } from './board';
 import { rngInt, type RngFn } from './rng';
 import { ScoreTracker } from './scoring';
-import { ShapeSpawner, type SpawnerContext } from './spawner';
+import { rotateShapeCW, ShapeSpawner, type SpawnerContext } from './spawner';
 import { TargetTracker } from './targets';
 import type {
+  CellState,
   ClassicSaveState,
   DeckShape,
   GameConfig,
@@ -28,8 +29,9 @@ export interface SessionOptions {
 }
 
 /**
- * Pure TypeScript GameSession orchestrating board, deck, scoring, targets,
- * win/lose detection, and revive flow.
+ * Pure TypeScript GameSession orchestrating board, 3-slot deck, Hold slot,
+ * power-ups (Rotate, Swap, Giga-Bomb, Hammer), scoring, targets, TimeAttack timer,
+ * StarHunter progress, win/lose detection, and revive flow.
  */
 export class GameSession {
   public readonly mode: GameMode;
@@ -46,7 +48,9 @@ export class GameSession {
 
   public phase: GamePhase;
   public deck: [DeckShape | null, DeckShape | null, DeckShape | null] = [null, null, null];
+  public holdShape: DeckShape | null = null;
   public moveCount = 0;
+  public timeRemaining: number;
 
   constructor(opts: SessionOptions) {
     this.mode = opts.mode;
@@ -56,6 +60,7 @@ export class GameSession {
     this.colorItemIds = opts.colorItemIds;
     this.singleColorMode = opts.singleColorMode ?? false;
     this.oneColorId = opts.colorItemIds[rngInt(opts.rng, 0, opts.colorItemIds.length)] ?? 1;
+    this.timeRemaining = opts.config.timeAttackSeconds ?? 120;
 
     this.scoreTracker = new ScoreTracker(opts.config.scorePerLine, opts.config.resetComboAfterMoves);
     this.targetTracker = new TargetTracker(opts.level);
@@ -88,9 +93,13 @@ export class GameSession {
     this.refillDeck();
   }
 
+  public get isGemsOutMode(): boolean {
+    return this.mode === 'GemsOut' || this.mode === 'Adventure';
+  }
+
   private getSpawnerContext(): SpawnerContext {
     return {
-      mode: this.mode,
+      mode: this.isGemsOutMode ? 'Adventure' : 'Classic',
       levelType: this.level.levelType,
       levelNumber: this.levelNumber,
       classicScore: this.scoreTracker.score,
@@ -127,9 +136,54 @@ export class GameSession {
     return this.board.canPlaceShapeAnywhere(shape);
   }
 
+  /** Checks whether the held shape can currently fit anywhere on the board. */
+  public canHoldFit(): boolean {
+    if (!this.holdShape) return false;
+    return this.board.canPlaceShapeAnywhere(this.holdShape);
+  }
+
+  /**
+   * Moves `deck[slotIndex]` into `holdShape`. If `holdShape` already exists, swaps them.
+   * Refills deck if all 3 deck slots become empty.
+   */
+  public holdFromDeck(slotIndex: number): boolean {
+    if (this.phase !== 'Playing') return false;
+    const shape = this.deck[slotIndex];
+    if (!shape) return false;
+
+    const prevHold = this.holdShape;
+    this.holdShape = shape;
+    this.deck[slotIndex] = prevHold;
+
+    if (this.deck.every(s => s === null)) {
+      this.refillDeck();
+    }
+    if (!this.hasAnyValidMove()) {
+      this.phase = 'PreFailed';
+    }
+    return true;
+  }
+
+  /** Places the held shape at (originRow, originCol). */
+  public placeFromHold(originRow: number, originCol: number): PlacementResult {
+    if (!this.holdShape) return this.emptyResult();
+    const res = this.placeShapeInternal(this.holdShape, originRow, originCol, () => {
+      this.holdShape = null;
+    });
+    return res;
+  }
+
   /** Attempts to place the shape from `slotIndex` at (originRow, originCol). */
   public placeFromDeck(slotIndex: number, originRow: number, originCol: number): PlacementResult {
-    const emptyResult: PlacementResult = {
+    const shape = this.deck[slotIndex];
+    if (!shape) return this.emptyResult();
+    return this.placeShapeInternal(shape, originRow, originCol, () => {
+      this.deck[slotIndex] = null;
+    });
+  }
+
+  private emptyResult(): PlacementResult {
+    return {
       placed: false,
       placedCells: [],
       clearedRows: [],
@@ -140,13 +194,19 @@ export class GameSession {
       combo: this.scoreTracker.combo,
       collectedBonuses: [],
     };
+  }
 
-    if (this.phase !== 'Playing' && this.phase !== 'Tutorial') return emptyResult;
-    const shape = this.deck[slotIndex];
-    if (!shape || !this.board.canPlaceShapeAt(shape, originRow, originCol)) return emptyResult;
+  private placeShapeInternal(
+    shape: DeckShape,
+    originRow: number,
+    originCol: number,
+    consumeSource: () => void,
+  ): PlacementResult {
+    if (this.phase !== 'Playing' && this.phase !== 'Tutorial') return this.emptyResult();
+    if (!this.board.canPlaceShapeAt(shape, originRow, originCol)) return this.emptyResult();
 
     const placedCells = this.board.placeShapeAt(shape, originRow, originCol);
-    this.deck[slotIndex] = null;
+    consumeSource();
     this.moveCount += 1;
 
     const { rows, cols } = this.board.getFilledLines();
@@ -154,32 +214,17 @@ export class GameSession {
     const clearedCells = linesCleared > 0 ? this.board.clearLines(rows, cols) : [];
 
     const { points, combo } = this.scoreTracker.recordPlacement(linesCleared);
-    const collectedBonuses: Array<{ bonusItemId: number; pos: { row: number; col: number } }> = [];
+    const collectedBonuses = this.processClearedCells(clearedCells, points);
 
-    if (this.mode === 'Adventure') {
-      if (points > 0) this.targetTracker.recordScore(points);
-      for (const cell of clearedCells) {
-        if (cell.bonusItemId !== null) {
-          this.targetTracker.recordBonusCollected(cell.bonusItemId, 1);
-          collectedBonuses.push({
-            bonusItemId: cell.bonusItemId,
-            pos: { row: cell.row, col: cell.col },
-          });
-        }
-      }
+    if (this.mode === 'TimeAttack' && linesCleared > 0) {
+      this.timeRemaining += linesCleared * (this.config.timeAttackBonusPerLine ?? 4);
     }
 
-    // Refill deck only when all 3 slots are empty
     if (this.deck.every(s => s === null)) {
       this.refillDeck();
     }
 
-    // Check Win (Adventure) or Lose
-    if (this.mode === 'Adventure' && this.targetTracker.isComplete()) {
-      this.phase = 'WinWaiting';
-    } else if (!this.hasAnyValidMove()) {
-      this.phase = 'PreFailed';
-    }
+    this.evaluateEndConditions();
 
     return {
       placed: true,
@@ -194,11 +239,139 @@ export class GameSession {
     };
   }
 
-  public hasAnyValidMove(): boolean {
-    return this.deck.some(shape => shape !== null && this.board.canPlaceShapeAnywhere(shape));
+  private processClearedCells(
+    clearedCells: CellState[],
+    points: number,
+  ): Array<{ bonusItemId: number; pos: { row: number; col: number } }> {
+    const collectedBonuses: Array<{ bonusItemId: number; pos: { row: number; col: number } }> = [];
+    if (this.isGemsOutMode) {
+      if (points > 0) this.targetTracker.recordScore(points);
+      for (const cell of clearedCells) {
+        if (cell.bonusItemId !== null) {
+          this.targetTracker.recordBonusCollected(cell.bonusItemId, 1);
+          collectedBonuses.push({
+            bonusItemId: cell.bonusItemId,
+            pos: { row: cell.row, col: cell.col },
+          });
+        }
+      }
+    }
+    return collectedBonuses;
   }
 
-  /** Revives the player from PreFailed by replacing all 3 deck slots with guaranteed fitting shapes. */
+  private evaluateEndConditions(): void {
+    if (this.isGemsOutMode && this.targetTracker.isComplete()) {
+      this.phase = 'WinWaiting';
+    } else if (!this.hasAnyValidMove()) {
+      this.phase = 'PreFailed';
+    }
+  }
+
+  /** Power-up: Rotate all active deck shapes 90° clockwise. */
+  public useRotatePower(): boolean {
+    if (this.phase !== 'Playing') return false;
+    let changed = false;
+    for (let i = 0; i < 3; i++) {
+      const s = this.deck[i];
+      if (s) {
+        this.deck[i] = rotateShapeCW(s);
+        changed = true;
+      }
+    }
+    if (this.holdShape) {
+      this.holdShape = rotateShapeCW(this.holdShape);
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** Power-up: Replace all non-empty deck slots with fresh shapes (at least 1 fits). */
+  public useSwapPower(): boolean {
+    if (this.phase !== 'Playing') return false;
+    const ctx = this.getSpawnerContext();
+    const next: [DeckShape | null, DeckShape | null, DeckShape | null] = [null, null, null];
+    let hasFit = false;
+    for (let i = 0; i < 3; i++) {
+      const requireFit = i === 2 && !hasFit;
+      const shape = this.spawner.createShape(ctx, next, requireFit);
+      next[i] = shape;
+      if (this.board.canPlaceShapeAnywhere(shape)) hasFit = true;
+    }
+    this.deck = next;
+    return true;
+  }
+
+  /** Power-up: Giga-Bomb clears a 3x3 area around (row, col). */
+  public useBombAt(row: number, col: number): { cleared: number; points: number } {
+    if (this.phase !== 'Playing') return { cleared: 0, points: 0 };
+    const clearedCells = this.board.clearArea(row, col, 1);
+    if (clearedCells.length === 0) return { cleared: 0, points: 0 };
+    const points = clearedCells.length * 2;
+    this.scoreTracker.score += points;
+    this.processClearedCells(clearedCells, points);
+    this.evaluateEndConditions();
+    return { cleared: clearedCells.length, points };
+  }
+
+  /** Power-up: Hammer clears a single occupied cell at (row, col). */
+  public useHammerAt(row: number, col: number): { cleared: number; points: number } {
+    if (this.phase !== 'Playing') return { cleared: 0, points: 0 };
+    const snap = this.board.clearSingleCell(row, col);
+    if (!snap) return { cleared: 0, points: 0 };
+    const points = 5;
+    this.scoreTracker.score += points;
+    this.processClearedCells([snap], points);
+    this.evaluateEndConditions();
+    return { cleared: 1, points };
+  }
+
+  /** Advances TimeAttack countdown; transitions to PreFailed if time reaches 0. */
+  public tickTime(deltaSec: number): boolean {
+    if (this.mode !== 'TimeAttack' || this.phase !== 'Playing') return false;
+    this.timeRemaining = Math.max(0, this.timeRemaining - deltaSec);
+    if (this.timeRemaining <= 0) {
+      this.phase = 'PreFailed';
+      return true;
+    }
+    return false;
+  }
+
+  /** Computes StarHunter progress bar and earned stars. */
+  public getStarProgress(): { stars: number; nextThreshold: number; ratio: number } {
+    const thresholds = this.config.starHunterThresholds ?? [100, 250, 500];
+    const score = this.scoreTracker.score;
+    let stars = 0;
+    let prev = 0;
+    let next = thresholds[thresholds.length - 1];
+
+    for (let i = 0; i < thresholds.length; i++) {
+      if (score >= thresholds[i]) {
+        stars = i + 1;
+        prev = thresholds[i];
+      } else {
+        next = thresholds[i];
+        break;
+      }
+    }
+    if (stars >= thresholds.length) {
+      const step = thresholds[thresholds.length - 1];
+      const extra = Math.floor((score - step) / 250);
+      stars = thresholds.length + extra;
+      prev = step + extra * 250;
+      next = prev + 250;
+    }
+    const span = Math.max(1, next - prev);
+    const ratio = Math.max(0, Math.min(1, (score - prev) / span));
+    return { stars, nextThreshold: next, ratio };
+  }
+
+  public hasAnyValidMove(): boolean {
+    const deckFits = this.deck.some(shape => shape !== null && this.board.canPlaceShapeAnywhere(shape));
+    const holdFits = this.holdShape !== null && this.board.canPlaceShapeAnywhere(this.holdShape);
+    return deckFits || holdFits;
+  }
+
+  /** Revives the player from PreFailed (new fitting shapes + bonus time in TimeAttack). */
   public revive(): void {
     const ctx = this.getSpawnerContext();
     const slots: [DeckShape | null, DeckShape | null, DeckShape | null] = [null, null, null];
@@ -206,6 +379,9 @@ export class GameSession {
       slots[i] = this.spawner.createShape(ctx, slots, true);
     }
     this.deck = slots;
+    if (this.mode === 'TimeAttack' && this.timeRemaining <= 0) {
+      this.timeRemaining = 30;
+    }
     this.phase = this.hasAnyValidMove() ? 'Playing' : 'Failed';
   }
 

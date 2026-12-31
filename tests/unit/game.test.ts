@@ -147,3 +147,88 @@ describe('Unity Converted Data & LevelRepository', () => {
     }
   });
 });
+
+describe('Hold, Power-ups & New Modes', () => {
+  it('supports holding a shape and placing from hold', () => {
+    const single = shapes.find(s => s.id === 'Single')!;
+    const session = new GameSession({
+      mode: 'Classic',
+      level: {
+        id: 'ClassicTest',
+        name: 'ClassicTest',
+        rows: 8,
+        columns: 8,
+        levelType: 'Classic',
+        targets: [],
+        grid: Array.from({ length: 8 }, () => ({
+          cells: Array(8).fill(-1),
+          bonusItems: Array(8).fill(false),
+          disabled: Array(8).fill(false),
+          highlighted: Array(8).fill(false),
+        })),
+      },
+      levelNumber: 1,
+      shapes: [single],
+      colorItemIds: [1, 2],
+      config,
+      rng: makeRng(11),
+    });
+    session.startPlaying();
+
+    expect(session.holdFromDeck(0)).toBe(true);
+    expect(session.holdShape).not.toBeNull();
+    expect(session.deck[0]).toBeNull();
+
+    const res = session.placeFromHold(0, 0);
+    expect(res.placed).toBe(true);
+    expect(session.holdShape).toBeNull();
+  });
+
+  it('supports Giga-Bomb, Hammer, TimeAttack countdown, and StarHunter progress', () => {
+    const single = shapes.find(s => s.id === 'Single')!;
+    const emptyLevel: LevelDef = {
+      id: 'ModesTest',
+      name: 'ModesTest',
+      rows: 8,
+      columns: 8,
+      levelType: 'Classic',
+      targets: [],
+      grid: Array.from({ length: 8 }, () => ({
+        cells: Array(8).fill(-1),
+        bonusItems: Array(8).fill(false),
+        disabled: Array(8).fill(false),
+        highlighted: Array(8).fill(false),
+      })),
+    };
+
+    const ta = new GameSession({
+      mode: 'TimeAttack',
+      level: emptyLevel,
+      levelNumber: 1,
+      shapes: [single],
+      colorItemIds: [1],
+      config,
+      rng: makeRng(5),
+    });
+    ta.startPlaying();
+    ta.board.cells[4][4].itemId = 1;
+    ta.board.cells[4][5].itemId = 2;
+    expect(ta.useHammerAt(4, 4).cleared).toBe(1);
+    expect(ta.useBombAt(4, 5).cleared).toBe(1);
+    expect(ta.tickTime(10)).toBe(false);
+    expect(ta.tickTime(200)).toBe(true);
+    expect(ta.phase).toBe('PreFailed');
+
+    const sh = new GameSession({
+      mode: 'StarHunter',
+      level: emptyLevel,
+      levelNumber: 1,
+      shapes: [single],
+      colorItemIds: [1],
+      config,
+      rng: makeRng(5),
+    });
+    sh.scoreTracker.score = 260;
+    expect(sh.getStarProgress().stars).toBe(2);
+  });
+});

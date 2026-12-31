@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import './styles.css';
 import { AppContext, type LaunchGameParams } from './appContext';
 import { install, manual } from './hook';
 import { BootScene } from './scenes/BootScene';

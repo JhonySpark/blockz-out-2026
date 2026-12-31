@@ -164,6 +164,29 @@ export class Board {
     return Array.from(toClear.values());
   }
 
+  /** Clears a single occupied cell (Hammer power-up). */
+  public clearSingleCell(row: number, col: number): CellState | null {
+    if (!this.isInside(row, col)) return null;
+    const cell = this.cells[row][col];
+    if (cell.disabled || cell.itemId === -1) return null;
+    const snap = { ...cell };
+    cell.itemId = -1;
+    cell.bonusItemId = null;
+    return snap;
+  }
+
+  /** Clears a square area of radius `radius` around (centerRow, centerCol) (Giga-Bomb power-up). */
+  public clearArea(centerRow: number, centerCol: number, radius = 1): CellState[] {
+    const cleared: CellState[] = [];
+    for (let r = centerRow - radius; r <= centerRow + radius; r++) {
+      for (let c = centerCol - radius; c <= centerCol + radius; c++) {
+        const snap = this.clearSingleCell(r, c);
+        if (snap) cleared.push(snap);
+      }
+    }
+    return cleared;
+  }
+
   /** Counts how many bonus items of each ID are currently on the board. */
   public countBonusesOnBoard(): Map<number, number> {
     const counts = new Map<number, number>();

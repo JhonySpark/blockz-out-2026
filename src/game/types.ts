@@ -1,5 +1,8 @@
-/** Game modes matching Unity EGameMode. */
-export type GameMode = 'Classic' | 'Adventure';
+/** Game modes: Classic, GemsOut (Adventure), TimeAttack, StarHunter (+ Adventure alias). */
+export type GameMode = 'Classic' | 'GemsOut' | 'TimeAttack' | 'StarHunter' | 'Adventure';
+
+/** Power-up identifiers. */
+export type PowerUpId = 'rotate' | 'swap' | 'bomb' | 'hammer';
 
 /** Level objective types matching Unity ELevelType. */
 export type LevelType = 'Classic' | 'Score' | 'CollectItems';
@@ -129,6 +132,11 @@ export interface GameConfig {
   maxLevelsInRow: number;
   maxRows: number;
   spinCost: number;
+  luckySpinCooldownMs?: number;
+  timeAttackSeconds?: number;
+  timeAttackBonusPerLine?: number;
+  starHunterThresholds?: number[];
+  powerUpPrices?: Record<PowerUpId, number>;
   dailyBonusRewards: number[];
   spinRewards: number[];
 }

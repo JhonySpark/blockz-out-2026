@@ -2,45 +2,72 @@ import * as Phaser from 'phaser';
 import type { AppContext } from '../appContext';
 import { makeRng } from '../game/rng';
 import { GameSession } from '../game/session';
-import type { DeckShape, GridPos, PlacementResult } from '../game/types';
+import type { DeckShape, GridPos, PlacementResult, PowerUpId } from '../game/types';
 import { seedFrom } from '../hook';
-import { createSmallIconButton, fitIcon, KIT_FONT } from '../ui/kitHelpers';
+import {
+  createCasualCard,
+  createGuiButton9Slice,
+  createGuiRibbon9Slice,
+  createHudPill,
+  GUI_FONT,
+} from '../ui/guiHelpers';
 
 const LOGICAL_W = 720;
-const BOARD_MAX_PX = 624;
-const BOARD_CENTER_Y = 540;
-const DECK_Y = 1085;
+const BOARD_MAX_PX = 560;
+const BOARD_CENTER_Y = 528;
+const DECK_Y = 944;
+const POWER_Y = 1152;
+const HOLD_X = 600;
 const DRAG_VERTICAL_OFFSET = 130;
-const BG_KEYS = ['uiBgBlue', 'uiBgSky', 'uiBgPurple', 'uiBgBrown', 'uiBgLightGray'] as const;
+const FONT = GUI_FONT;
+
+const POWER_META: Array<{ id: PowerUpId; label: string; icon: string; color: number }> = [
+  { id: 'rotate', label: 'GIRAR', icon: 'guiPictoRefresh', color: 0x38bdf8 },
+  { id: 'swap', label: 'TROCAR', icon: 'guiIconEnergy', color: 0xa855f7 },
+  { id: 'bomb', label: 'BOMBA', icon: 'guiIconBomb', color: 0xef4444 },
+  { id: 'hammer', label: 'MARTELO', icon: 'guiIconHammer', color: 0xf59e0b },
+];
 
 /**
- * Main Gameplay Scene for both Classic (Endless) and Adventure (Levels) modes.
+ * Main Gameplay Scene supporting 4 modes (Classic, GemsOut, TimeAttack, StarHunter),
+ * 3 deck slots + Hold slot, 4 power-ups, Pause with confirmation, and Game Over/Revive.
  */
 export class GameScene extends Phaser.Scene {
   private readonly ctx: AppContext;
   private session!: GameSession;
 
-  private cellSize = 78;
-  private boardLeft = 48;
-  private boardTop = 228;
+  private cellSize = 73;
+  private boardLeft = 68;
+  private boardTop = 213;
 
   private cellSprites: Array<Array<{ block: Phaser.GameObjects.Image | null; bonus: Phaser.GameObjects.Image | null }>> = [];
   private previewSprites: Phaser.GameObjects.Image[] = [];
   private lineHighlightRects: Phaser.GameObjects.Rectangle[] = [];
   private deckContainers: Array<Phaser.GameObjects.Container | null> = [null, null, null];
+  private holdContainer: Phaser.GameObjects.Container | null = null;
   private dragContainer: Phaser.GameObjects.Container | null = null;
-  private draggingSlot: number | null = null;
+  private draggingSource: { type: 'deck'; slot: number } | { type: 'hold' } | null = null;
   private hoverOrigin: GridPos | null = null;
+  private activeTargetPower: 'bomb' | 'hammer' | null = null;
+  private targetHintText: Phaser.GameObjects.Text | null = null;
 
   private scoreText!: Phaser.GameObjects.Text;
-  private bestOrLevelText!: Phaser.GameObjects.Text;
+  private barFillSlice: Phaser.GameObjects.NineSlice | null = null;
+  private barFillScale = 1;
+  private barTrackLeft = 0;
+  private barTrackW = 480;
+  private barCenterText: Phaser.GameObjects.Text | null = null;
+  private starMarkerContainer: Phaser.GameObjects.Container | null = null;
+  private starMarkerText: Phaser.GameObjects.Text | null = null;
+  private starTargetText: Phaser.GameObjects.Text | null = null;
   private targetTextNodes: Map<string, Phaser.GameObjects.Text> = new Map();
   private targetContainer!: Phaser.GameObjects.Container;
-  private targetBg!: Phaser.GameObjects.NineSlice;
+  private powerBarContainer!: Phaser.GameObjects.Container;
   private boardOutline!: Phaser.GameObjects.Image;
 
   private popupContainer: Phaser.GameObjects.Container | null = null;
   private countdownTimer: Phaser.Time.TimerEvent | null = null;
+  private timeAccum = 0;
 
   constructor(ctx: AppContext) {
     super('Game');
@@ -52,13 +79,16 @@ export class GameScene extends Phaser.Scene {
     const { mode, levelNumber } = this.ctx.launchParams;
     const { levels, storage, config } = this.ctx;
 
-    // Background cycled per level using CasualStrategyUI backgrounds
-    const bgKey = BG_KEYS[(levelNumber - 1) % BG_KEYS.length];
-    this.add.image(width / 2, height / 2, bgKey).setDisplaySize(width, height);
+    const bgIndex = 1 + ((levelNumber - 1) % 5);
+    this.add.image(width / 2, height / 2, `bg${bgIndex}`).setDisplaySize(width, height);
 
-    const levelDef = mode === 'Classic' ? levels.getClassicLevel() : levels.getLevelByNumber(levelNumber);
+    const isGems = mode === 'GemsOut' || mode === 'Adventure';
+    const levelDef = isGems ? levels.getLevelByNumber(levelNumber) : levels.getClassicLevel();
     const colorIds = this.ctx.items.filter(i => i.id > 0).map(i => i.id);
-    const rng = makeRng(seedFrom(config.seed) + (mode === 'Adventure' ? levelNumber * 31 : 0));
+    const rng = makeRng(seedFrom(config.seed) + (isGems ? levelNumber * 31 : 0));
+
+    this.activeTargetPower = null;
+    this.timeAccum = 0;
 
     this.session = new GameSession({
       mode,
@@ -78,13 +108,29 @@ export class GameScene extends Phaser.Scene {
     this.createHud();
     this.createBoardVisuals();
     this.syncBoardVisuals();
-    this.rebuildDeckVisuals();
+    this.rebuildDeckAndHoldVisuals();
+    this.powerBarContainer = this.add.container(0, 0);
+    this.rebuildPowerBar();
     this.setupDragInput();
 
-    // Save Classic progress on scene shutdown
     this.events.once('shutdown', () => {
       this.persistClassicIfPlaying();
     });
+  }
+
+  update(_time: number, delta: number): void {
+    if (this.session.mode === 'TimeAttack' && this.session.phase === 'Playing') {
+      this.timeAccum += delta / 1000;
+      if (this.timeAccum >= 0.25) {
+        const step = this.timeAccum;
+        this.timeAccum = 0;
+        const expired = this.session.tickTime(step);
+        this.refreshModeIndicators();
+        if (expired) {
+          this.showPreFailedPopup();
+        }
+      }
+    }
   }
 
   private computeBoardMetrics(): void {
@@ -96,99 +142,327 @@ export class GameScene extends Phaser.Scene {
     this.boardTop = Math.floor(BOARD_CENTER_Y - boardH / 2);
   }
 
-  private createHud(): void {
-    const { i18n, storage, audio } = this.ctx;
-    const { mode, levelNumber } = this.ctx.launchParams;
+  private getModeTitle(): string {
+    switch (this.session.mode) {
+      case 'GemsOut':
+      case 'Adventure':
+        return 'GEMS OUT';
+      case 'TimeAttack':
+        return 'TIME ATTACK';
+      case 'StarHunter':
+        return 'STAR HUNTER';
+      default:
+        return 'CLÁSSICO';
+    }
+  }
 
-    // Pause SmallBtn (9-slice + proportional icon)
-    createSmallIconButton(this, 60, 64, 72, 'uiSmallBtnBlue', 'uiIconPause', () => {
+  private createHud(): void {
+    const { audio } = this.ctx;
+    const isGems = this.session.isGemsOutMode;
+
+    // Reset dynamic bar refs on scene restart
+    this.barFillSlice = null;
+    this.barCenterText = null;
+    this.starMarkerContainer = null;
+    this.starMarkerText = null;
+    this.starTargetText = null;
+
+    // --- 1. TOP SCORE / LEVEL HEADER PANEL (matches Reference Images 1, 3, 4) ---
+    const panelW = 616;
+    const panelY = 66;
+    createCasualCard(this, LOGICAL_W / 2, panelY, panelW, 92, 20, 0x0e44a3, 0x081a3d, 0.98);
+
+    // Top notch badge ("PONTUAÇÃO" or "GEMS OUT")
+    const notchG = this.add.graphics();
+    notchG.fillStyle(0x0e44a3, 1);
+    notchG.fillRoundedRect(LOGICAL_W / 2 - 98, 8, 196, 30, 12);
+    notchG.lineStyle(2.5, 0x081a3d, 1);
+    notchG.strokeRoundedRect(LOGICAL_W / 2 - 98, 8, 196, 30, 12);
+
+    this.add
+      .text(LOGICAL_W / 2, 23, isGems ? 'GEMS OUT' : 'PONTUAÇÃO', {
+        fontFamily: FONT,
+        fontSize: '18px',
+        color: '#ffb020',
+        stroke: '#07142b',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5);
+
+    // Decorative side diamonds flanking the main value
+    for (const dx of [-155, 155]) {
+      const d = this.add.rectangle(LOGICAL_W / 2 + dx, 70, 18, 18, 0x60a5fa, 1).setAngle(45);
+      d.setStrokeStyle(2, 0x07142b, 1);
+    }
+
+    // Main centered value (Score or LV X)
+    this.scoreText = this.add
+      .text(LOGICAL_W / 2, 71, isGems ? `LV ${this.session.levelNumber}` : `${this.session.scoreTracker.score}`, {
+        fontFamily: FONT,
+        fontSize: '46px',
+        color: '#ffffff',
+        stroke: '#07142b',
+        strokeThickness: 9,
+      })
+      .setOrigin(0.5);
+
+    // Pause Button on top-right inside header panel
+    const pauseX = LOGICAL_W / 2 + panelW / 2 - 46;
+    const pauseContainer = this.add.container(pauseX, 68);
+    pauseContainer.add([
+      this.add.image(0, 0, 'guiBtnCircleNavy').setDisplaySize(58, 58),
+      this.add.image(0, -1, 'guiPictoPause').setDisplaySize(26, 26),
+    ]);
+    const pauseBtn = this.add.zone(pauseX, 68, 66, 66).setInteractive({ useHandCursor: true });
+    pauseBtn.on('pointerdown', () => pauseContainer.setScale(0.92));
+    pauseBtn.on('pointerout', () => pauseContainer.setScale(1));
+    pauseBtn.on('pointerup', () => {
+      pauseContainer.setScale(1);
       if (this.session.phase !== 'Playing') return;
       audio.playSfx('click');
       this.session.pause();
       this.showPausePopup();
     });
 
-    // Top-right Mode / Best / Level pill (9-slice)
-    if (mode === 'Classic') {
-      this.add.nineslice(LOGICAL_W - 125, 64, 'uiTextPill', undefined, 194, 58, 42, 42, 24, 24);
-      fitIcon(this.add.image(LOGICAL_W - 188, 64, 'uiIconTrophy'), 34, 34);
-      this.bestOrLevelText = this.add
-        .text(LOGICAL_W - 156, 66, `${Math.max(storage.getBestScore(), this.session.scoreTracker.score)}`, {
-          fontFamily: KIT_FONT,
-          fontSize: '28px',
-          color: '#ffd54f',
-          stroke: '#0f172a',
-          strokeThickness: 5,
-        })
-        .setOrigin(0, 0.5);
-    } else {
-      this.add.nineslice(LOGICAL_W - 128, 66, 'uiRibbonYellow', undefined, 224, 62, 70, 70, 0, 0);
-      this.bestOrLevelText = this.add
-        .text(LOGICAL_W - 128, 63, i18n.t('LEVEL', { level: levelNumber }), {
-          fontFamily: KIT_FONT,
-          fontSize: '23px',
+    // --- 2. INTEGRATED MODE BAR DIRECTLY ABOVE THE BOARD (y = 178) ---
+    const stripY = 178;
+    createCasualCard(this, LOGICAL_W / 2, stripY, 616, 78, 18, 0x164a9e, 0x38bdf8, 0.94);
+
+    this.targetContainer = this.add.container(LOGICAL_W / 2, stripY);
+
+    if (this.session.mode === 'StarHunter') {
+      // Reference Image 1: Horizontal blue slider + moving dark circle marker + big Star on right
+      this.barTrackW = 470;
+      this.barTrackLeft = LOGICAL_W / 2 - 266;
+      this.add
+        .nineslice(this.barTrackLeft, stripY, 'guiSlider01Bg', undefined, this.barTrackW, 30, 11, 11, 11, 11)
+        .setOrigin(0, 0.5)
+        .setTint(0x132242);
+
+      const fillH = 24;
+      this.barFillScale = fillH / 48;
+      this.barFillSlice = this.add
+        .nineslice(this.barTrackLeft + 3, stripY, 'guiSlider01FillBlue', undefined, 32 / this.barFillScale, 48, 14, 15, 23, 25)
+        .setOrigin(0, 0.5)
+        .setScale(this.barFillScale);
+
+      // Moving dark circle badge showing current score
+      const mk = this.add.container(this.barTrackLeft + 24, stripY).setDepth(5);
+      const circle = this.add.circle(0, 0, 23, 0x1a2640, 1);
+      circle.setStrokeStyle(3, 0x071126, 1);
+      this.starMarkerText = this.add
+        .text(0, 0, '0', {
+          fontFamily: FONT,
+          fontSize: '18px',
           color: '#ffffff',
-          stroke: '#593300',
-          strokeThickness: 5,
+          stroke: '#071126',
+          strokeThickness: 4,
         })
         .setOrigin(0.5);
+      mk.add([circle, this.starMarkerText]);
+      this.starMarkerContainer = mk;
+
+      // Big Star on right end with next threshold inside
+      const starX = this.barTrackLeft + this.barTrackW + 24;
+      this.add.image(starX, stripY - 2, 'guiIconStarOn').setDisplaySize(64, 64).setDepth(6);
+      this.starTargetText = this.add
+        .text(starX, stripY + 1, '100', {
+          fontFamily: FONT,
+          fontSize: '18px',
+          color: '#ffffff',
+          stroke: '#5c2d00',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5)
+        .setDepth(7);
+    } else if (this.session.mode === 'TimeAttack') {
+      // Reference Image 4: Hourglass on left + draining horizontal bar + clock centered
+      this.barTrackW = 480;
+      this.barTrackLeft = LOGICAL_W / 2 - 220;
+      this.add
+        .nineslice(this.barTrackLeft, stripY, 'guiSlider01Bg', undefined, this.barTrackW, 30, 11, 11, 11, 11)
+        .setOrigin(0, 0.5)
+        .setTint(0x132242);
+
+      const fillH = 24;
+      this.barFillScale = fillH / 48;
+      this.barFillSlice = this.add
+        .nineslice(this.barTrackLeft + 3, stripY, 'guiSlider01FillBlue', undefined, (this.barTrackW - 6) / this.barFillScale, 48, 14, 15, 23, 25)
+        .setOrigin(0, 0.5)
+        .setScale(this.barFillScale);
+
+      this.add
+        .image(this.barTrackLeft - 14, stripY - 2, 'guiIconHourglass')
+        .setDisplaySize(58, 58)
+        .setAngle(-12)
+        .setDepth(6);
+
+      this.barCenterText = this.add
+        .text(this.barTrackLeft + this.barTrackW / 2, stripY - 1, '02:00', {
+          fontFamily: FONT,
+          fontSize: '22px',
+          color: '#ffffff',
+          stroke: '#07142b',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5)
+        .setDepth(7);
+    } else if (this.session.mode === 'Classic') {
+      // Classic: Progress bar toward personal best + Gold Crown on right
+      this.barTrackW = 470;
+      this.barTrackLeft = LOGICAL_W / 2 - 266;
+      this.add
+        .nineslice(this.barTrackLeft, stripY, 'guiSlider01Bg', undefined, this.barTrackW, 28, 11, 11, 11, 11)
+        .setOrigin(0, 0.5)
+        .setTint(0x132242);
+
+      const fillH = 22;
+      this.barFillScale = fillH / 48;
+      this.barFillSlice = this.add
+        .nineslice(this.barTrackLeft + 3, stripY, 'guiSlider01FillBlue', undefined, 28 / this.barFillScale, 48, 14, 15, 23, 25)
+        .setOrigin(0, 0.5)
+        .setScale(this.barFillScale);
+
+      const crownX = this.barTrackLeft + this.barTrackW + 24;
+      this.add.image(crownX, stripY - 2, 'guiIconCrown').setDisplaySize(52, 52).setDepth(6);
+
+      this.barCenterText = this.add
+        .text(this.barTrackLeft + this.barTrackW / 2, stripY - 1, 'RECORDE: 0', {
+          fontFamily: FONT,
+          fontSize: '20px',
+          color: '#ffd54f',
+          stroke: '#07142b',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5)
+        .setDepth(7);
     }
 
-    // Center Score / Target HUD pill (9-slice, dynamically sized in refreshTargetHud)
-    this.targetBg = this.add.nineslice(LOGICAL_W / 2, 142, 'uiPanelSmallTop', undefined, 320, 76, 24, 24, 18, 18);
-    this.scoreText = this.add
-      .text(LOGICAL_W / 2, 144, `${this.session.scoreTracker.score}`, {
-        fontFamily: KIT_FONT,
-        fontSize: '42px',
-        color: '#ffffff',
-        stroke: '#0f172a',
-        strokeThickness: 8,
-      })
-      .setOrigin(0.5);
+    this.refreshModeIndicators();
 
-    this.targetContainer = this.add.container(LOGICAL_W / 2, 144);
-    this.refreshTargetHud();
+    // Deck Tray backdrop (organizes the 3 piece slots visually)
+    createCasualCard(this, 272, DECK_Y, 476, 162, 22, 0x071738, 0x2563eb, 0.78);
+
+    // Bottom Power-Up Dock backdrop
+    const pDock = this.add.graphics();
+    pDock.fillStyle(0x061430, 0.85);
+    pDock.fillRoundedRect(24, POWER_Y - 64, LOGICAL_W - 48, 128, 24);
+    pDock.lineStyle(2, 0x2563eb, 0.75);
+    pDock.strokeRoundedRect(24, POWER_Y - 64, LOGICAL_W - 48, 128, 24);
   }
 
-  private refreshTargetHud(): void {
+  private formatClock(seconds: number): string {
+    const s = Math.ceil(seconds);
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  private updateSliderWidth(ratio: number): void {
+    if (!this.barFillSlice) return;
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const maxW = this.barTrackW - 6;
+    const displayW = Math.max(24, maxW * clamped);
+    this.barFillSlice.setSize(displayW / this.barFillScale, 48);
+  }
+
+  private refreshModeIndicators(): void {
+    const { storage } = this.ctx;
     this.targetContainer.removeAll(true);
     this.targetTextNodes.clear();
 
     if (this.session.mode === 'Classic') {
-      this.targetBg.setSize(300, 76);
-      this.scoreText.setVisible(true);
+      const score = this.session.scoreTracker.score;
+      const best = Math.max(storage.getBestScore('Classic'), score);
+      this.scoreText.setText(`${score}`);
+      this.barCenterText?.setText(`RECORDE: ${best}`);
+      this.updateSliderWidth(best > 0 ? score / best : 0);
+      return;
+    }
+
+    if (this.session.mode === 'TimeAttack') {
+      const maxTime = this.session.config.timeAttackSeconds ?? 120;
+      const ratio = Math.min(1, this.session.timeRemaining / maxTime);
       this.scoreText.setText(`${this.session.scoreTracker.score}`);
+      this.updateSliderWidth(ratio);
+      this.barCenterText?.setText(this.formatClock(this.session.timeRemaining));
+      if (this.session.timeRemaining <= 15) {
+        this.barFillSlice?.setTint(0xff5252);
+        this.barCenterText?.setColor('#ffd54f');
+      } else {
+        this.barFillSlice?.clearTint();
+        this.barCenterText?.setColor('#ffffff');
+      }
       return;
     }
 
+    if (this.session.mode === 'StarHunter') {
+      const score = this.session.scoreTracker.score;
+      const sp = this.session.getStarProgress();
+      this.scoreText.setText(`${score}`);
+      this.updateSliderWidth(sp.ratio);
+      if (this.starMarkerContainer) {
+        const markerX = this.barTrackLeft + Math.max(24, (this.barTrackW - 6) * sp.ratio);
+        this.starMarkerContainer.setPosition(markerX, 178);
+      }
+      this.starMarkerText?.setText(`${score}`);
+      this.starTargetText?.setText(`${sp.nextThreshold}`);
+      return;
+    }
+
+    // GemsOut / Adventure (Reference Image 3: clean individual cards evenly spaced!)
     const targets = this.session.targetTracker.targets;
+    this.scoreText.setText(`LV ${this.session.levelNumber}`);
+
     if (targets.length === 1 && targets[0].type === 'score') {
-      this.targetBg.setSize(340, 76);
-      this.scoreText.setVisible(true);
-      this.scoreText.setText(`${this.session.scoreTracker.score} / ${targets[0].total}`);
+      const total = Math.max(1, targets[0].total);
+      const cur = Math.min(total, this.session.scoreTracker.score);
+      const barW = 480;
+      const bg = this.add.nineslice(-barW / 2, 0, 'guiSlider01Bg', undefined, barW, 30, 11, 11, 11, 11).setOrigin(0, 0.5).setTint(0x132242);
+      const scale = 24 / 48;
+      const fillW = Math.max(24, (barW - 6) * (cur / total));
+      const fill = this.add.nineslice(-barW / 2 + 3, 0, 'guiSlider01FillBlue', undefined, fillW / scale, 48, 14, 15, 23, 25).setOrigin(0, 0.5).setScale(scale);
+      const txt = this.add
+        .text(0, -1, `${cur} / ${total}`, {
+          fontFamily: FONT,
+          fontSize: '20px',
+          color: '#ffffff',
+          stroke: '#07142b',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5);
+      this.targetContainer.add([bg, fill, txt]);
       return;
     }
 
-    this.scoreText.setVisible(false);
-    const spacing = targets.length >= 4 ? 124 : 136;
-    const pillW = Math.max(260, targets.length * spacing + 54);
-    this.targetBg.setSize(pillW, 76);
-    const startX = -((targets.length - 1) * spacing) / 2;
+    // Individual gem cards cleanly fitted inside the 580px strip (supports 1..5 targets without ever overflowing)
+    const count = Math.max(1, targets.length);
+    const gap = 12;
+    const cardW = Math.min(136, Math.floor((576 - (count - 1) * gap) / count));
+    const totalW = count * cardW + (count - 1) * gap;
+    const startX = -totalW / 2 + cardW / 2;
 
     targets.forEach((t, i) => {
-      const x = startX + i * spacing;
+      const x = startX + i * (cardW + gap);
       if (t.type === 'bonus' && t.bonusItemId !== null) {
-        const icon = fitIcon(this.add.image(x - 22, 0, `bonus${t.bonusItemId}`), 44, 44);
+        const g = this.add.graphics();
+        g.fillStyle(t.remaining <= 0 ? 0x166534 : 0x0b2a66, 0.96);
+        g.fillRoundedRect(x - cardW / 2, -26, cardW, 52, 12);
+        g.lineStyle(2.5, t.remaining <= 0 ? 0x4ade80 : 0x60a5fa, 1);
+        g.strokeRoundedRect(x - cardW / 2, -26, cardW, 52, 12);
+
+        const iconSize = count >= 4 ? 32 : 38;
+        const icon = this.add.image(x - cardW * 0.22, 0, `bonus${t.bonusItemId}`).setDisplaySize(iconSize, iconSize);
         const txt = this.add
-          .text(x + 12, 2, `${t.remaining}`, {
-            fontFamily: KIT_FONT,
-            fontSize: '30px',
-            color: t.remaining <= 0 ? '#4cd964' : '#ffffff',
-            stroke: '#101830',
+          .text(x + cardW * 0.16, -1, t.remaining <= 0 ? '✓' : `${t.remaining}`, {
+            fontFamily: FONT,
+            fontSize: count >= 4 ? '24px' : '28px',
+            color: t.remaining <= 0 ? '#4ade80' : '#ffffff',
+            stroke: '#07142b',
             strokeThickness: 5,
           })
-          .setOrigin(0, 0.5);
-        this.targetContainer.add([icon, txt]);
+          .setOrigin(0.5);
+        this.targetContainer.add([g, icon, txt]);
         this.targetTextNodes.set(`bonus_${t.bonusItemId}`, txt);
       }
     });
@@ -198,21 +472,23 @@ export class GameScene extends Phaser.Scene {
     const boardW = this.cellSize * this.session.board.columns;
     const boardH = this.cellSize * this.session.board.rows;
 
-    // Outer frame (tinted dark navy, as Unity sprites are white 9-slice templates)
-    this.add
-      .image(this.boardLeft + boardW / 2, this.boardTop + boardH / 2, 'fieldBorder')
-      .setDisplaySize(boardW + 26, boardH + 26)
-      .setTint(0x111b36);
+    const pad = 20;
+    this.add.nineslice(
+      this.boardLeft + boardW / 2,
+      this.boardTop + boardH / 2 + 4,
+      'guiPopupNavy',
+      undefined,
+      boardW + pad * 2,
+      boardH + pad * 2 + 8,
+      26,
+      26,
+      25,
+      39,
+    );
 
-    // Subtle crisp border around the board
-    const borderFrame = this.add.graphics();
-    borderFrame.lineStyle(3, 0x3b5998, 0.9);
-    borderFrame.strokeRoundedRect(this.boardLeft - 10, this.boardTop - 10, boardW + 20, boardH + 20, 18);
-
-    // Combo glow outline
     this.boardOutline = this.add
       .image(this.boardLeft + boardW / 2, this.boardTop + boardH / 2, 'fieldOutline')
-      .setDisplaySize(boardW + 44, boardH + 44)
+      .setDisplaySize(boardW + pad * 2 + 18, boardH + pad * 2 + 18)
       .setVisible(false);
 
     this.cellSprites = [];
@@ -229,16 +505,50 @@ export class GameScene extends Phaser.Scene {
           this.add
             .image(cx, cy, tileKey)
             .setDisplaySize(this.cellSize - 3, this.cellSize - 3)
-            .setTint(isEven ? 0x1a2749 : 0x22325c);
+            .setTint(isEven ? 0x162242 : 0x1e2d56);
           if (cell.highlighted) {
             const hl = this.add.rectangle(cx, cy, this.cellSize - 4, this.cellSize - 4, 0x609fff, 0.25);
             hl.setStrokeStyle(2, 0x609fff, 0.9);
           }
+
+          // Interactive zone for Bomb / Hammer targeting
+          const cellHit = this.add.zone(cx, cy, this.cellSize, this.cellSize).setInteractive({ useHandCursor: true });
+          cellHit.on('pointerup', () => this.onBoardCellClicked(r, c));
         }
         rowArr.push({ block: null, bonus: null });
       }
       this.cellSprites.push(rowArr);
     }
+  }
+
+  private onBoardCellClicked(r: number, c: number): void {
+    if (!this.activeTargetPower || this.session.phase !== 'Playing') return;
+    const { storage, audio } = this.ctx;
+
+    if (this.activeTargetPower === 'bomb') {
+      const res = this.session.useBombAt(r, c);
+      if (res.cleared > 0) {
+        storage.consumePowerUp('bomb');
+        audio.playSfx('blockDestruction');
+        this.cameras.main.shake(180, 0.012);
+        this.spawnFloatingText(LOGICAL_W / 2, BOARD_CENTER_Y, `GIGA-BOMBA! +${res.points}`, '#ff6b6b');
+      }
+    } else if (this.activeTargetPower === 'hammer') {
+      const res = this.session.useHammerAt(r, c);
+      if (res.cleared > 0) {
+        storage.consumePowerUp('hammer');
+        audio.playSfx('blockDestruction');
+        this.cameras.main.shake(100, 0.006);
+        this.spawnFloatingText(LOGICAL_W / 2, BOARD_CENTER_Y, `MARTELINHO! +${res.points}`, '#ffd54f');
+      }
+    }
+
+    this.clearTargetPowerMode();
+    this.syncBoardVisuals();
+    this.refreshModeIndicators();
+    this.rebuildDeckAndHoldVisuals();
+    this.rebuildPowerBar();
+    this.checkEndStatePopups();
   }
 
   private syncBoardVisuals(): void {
@@ -278,7 +588,10 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private rebuildDeckVisuals(): void {
+  private rebuildDeckAndHoldVisuals(): void {
+    const slotXs = [122, 272, 422];
+    const miniSize = 31;
+
     for (let i = 0; i < 3; i++) {
       this.deckContainers[i]?.destroy();
       this.deckContainers[i] = null;
@@ -286,23 +599,161 @@ export class GameScene extends Phaser.Scene {
       const shape = this.session.deck[i];
       if (!shape) continue;
 
-      const slotX = 140 + i * 220;
-      const miniSize = 36;
       const container = this.createShapeContainer(shape, miniSize);
-      container.setPosition(slotX, DECK_Y);
+      container.setPosition(slotXs[i], DECK_Y);
+      container.setAlpha(this.session.canDeckSlotFit(i) ? 1 : 0.28);
 
-      const fits = this.session.canDeckSlotFit(i);
-      container.setAlpha(fits ? 1 : 0.28);
-
-      const hit = this.add.zone(0, 0, 190, 190).setInteractive({ useHandCursor: true });
+      const hit = this.add.zone(0, 0, 142, 160).setInteractive({ useHandCursor: true });
       hit.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-        if (this.session.phase !== 'Playing') return;
-        this.startDragging(i, pointer);
+        if (this.session.phase !== 'Playing' || this.activeTargetPower) return;
+        this.startDragging({ type: 'deck', slot: i }, shape, pointer);
       });
       container.add(hit);
-
       this.deckContainers[i] = container;
     }
+
+    // 4th Slot: Hold ("Segurar") aligned cleanly with the deck tray
+    this.holdContainer?.destroy();
+    const hc = this.add.container(HOLD_X, DECK_Y);
+    const holdBg = createCasualCard(this, 0, 0, 138, 168, 22, 0x0b214d, 0x38bdf8, 0.94);
+    const holdTitle = this.add
+      .text(0, -60, 'SEGURAR', {
+        fontFamily: FONT,
+        fontSize: '16px',
+        color: '#93c5fd',
+        stroke: '#061229',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5);
+    hc.add([holdBg, holdTitle]);
+
+    if (this.session.holdShape) {
+      const held = this.session.holdShape;
+      const shapeVisual = this.createShapeContainer(held, 27);
+      shapeVisual.setPosition(0, 12);
+      shapeVisual.setAlpha(this.session.canHoldFit() ? 1 : 0.35);
+      hc.add(shapeVisual);
+
+      const holdHit = this.add.zone(0, 12, 128, 128).setInteractive({ useHandCursor: true });
+      holdHit.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        if (this.session.phase !== 'Playing' || this.activeTargetPower) return;
+        this.startDragging({ type: 'hold' }, held, pointer);
+      });
+      hc.add(holdHit);
+    } else {
+      hc.add(
+        this.add
+          .text(0, 12, 'ARRASTE\nAQUI', {
+            fontFamily: FONT,
+            fontSize: '14px',
+            color: '#64748b',
+            align: 'center',
+          })
+          .setOrigin(0.5),
+      );
+    }
+    this.holdContainer = hc;
+  }
+
+  private rebuildPowerBar(): void {
+    this.powerBarContainer.removeAll(true);
+    const { storage, audio, modal } = this.ctx;
+
+    const startX = 126;
+    const stepX = 156;
+
+    POWER_META.forEach((p, idx) => {
+      const x = startX + idx * stepX;
+      const count = storage.getPowerUpCount(p.id);
+      const isActive = this.activeTargetPower === p.id;
+
+      const btn = this.add.container(x, POWER_Y);
+      const bg = isActive
+        ? createGuiButton9Slice(this, 0, 0, 132, 104, 'guiBtnYellow')
+        : createCasualCard(this, 0, 0, 132, 104, 18, 0x0e285c, p.color, 0.95);
+      const icon = this.add.image(0, -14, p.icon).setDisplaySize(46, 46);
+      const label = this.add
+        .text(0, 26, p.label, {
+          fontFamily: FONT,
+          fontSize: '15px',
+          color: isActive ? '#3b2400' : '#ffffff',
+          stroke: '#061229',
+          strokeThickness: isActive ? 0 : 4,
+        })
+        .setOrigin(0.5);
+
+      const badgeColor = count > 0 ? p.color : 0x22c55e;
+      const badge = this.add.circle(46, -38, 18, badgeColor, 1);
+      badge.setStrokeStyle(2, 0xffffff, 0.9);
+      const badgeTxt = this.add
+        .text(46, -38, count > 0 ? `${count}` : '+', {
+          fontFamily: FONT,
+          fontSize: '18px',
+          color: '#ffffff',
+        })
+        .setOrigin(0.5);
+
+      btn.add([bg, icon, label, badge, badgeTxt]);
+
+      const hit = this.add.zone(x, POWER_Y, 128, 108).setInteractive({ useHandCursor: true });
+      hit.on('pointerup', () => {
+        if (this.session.phase !== 'Playing') return;
+        audio.playSfx('click');
+        if (count <= 0) {
+          modal.showCoinsShop(() => this.rebuildPowerBar(), 'items');
+          return;
+        }
+        this.activatePowerUp(p.id);
+      });
+      this.powerBarContainer.add([btn, hit]);
+    });
+  }
+
+  private activatePowerUp(id: PowerUpId): void {
+    const { storage, audio } = this.ctx;
+    if (id === 'rotate') {
+      if (this.session.useRotatePower()) {
+        storage.consumePowerUp('rotate');
+        audio.playSfx('placeShape');
+        this.rebuildDeckAndHoldVisuals();
+        this.rebuildPowerBar();
+      }
+      return;
+    }
+    if (id === 'swap') {
+      if (this.session.useSwapPower()) {
+        storage.consumePowerUp('swap');
+        audio.playSfx('placeShape');
+        this.rebuildDeckAndHoldVisuals();
+        this.rebuildPowerBar();
+      }
+      return;
+    }
+
+    // Toggle targeting mode for bomb or hammer
+    if (this.activeTargetPower === id) {
+      this.clearTargetPowerMode();
+    } else {
+      this.activeTargetPower = id;
+      this.targetHintText?.destroy();
+      this.targetHintText = this.add
+        .text(LOGICAL_W / 2, 182, id === 'bomb' ? '💣 Toque no tabuleiro para explodir 3×3!' : '🔨 Toque em um bloco para destruir!', {
+          fontFamily: FONT,
+          fontSize: '20px',
+          color: '#ffd54f',
+          stroke: '#0d152a',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5)
+        .setDepth(70);
+    }
+    this.rebuildPowerBar();
+  }
+
+  private clearTargetPowerMode(): void {
+    this.activeTargetPower = null;
+    this.targetHintText?.destroy();
+    this.targetHintText = null;
   }
 
   private createShapeContainer(shape: DeckShape, blockSize: number): Phaser.GameObjects.Container {
@@ -329,38 +780,46 @@ export class GameScene extends Phaser.Scene {
 
   private setupDragInput(): void {
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (this.draggingSlot === null || !this.dragContainer) return;
+      if (!this.draggingSource || !this.dragContainer) return;
       this.updateDragPosition(pointer);
     });
 
-    this.input.on('pointerup', () => {
-      if (this.draggingSlot === null) return;
-      this.finishDragging();
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (!this.draggingSource) return;
+      this.finishDragging(pointer);
     });
   }
 
-  private startDragging(slotIndex: number, pointer: Phaser.Input.Pointer): void {
-    const shape = this.session.deck[slotIndex];
-    if (!shape) return;
-
-    this.draggingSlot = slotIndex;
-    this.deckContainers[slotIndex]?.setVisible(false);
+  private startDragging(
+    source: { type: 'deck'; slot: number } | { type: 'hold' },
+    shape: DeckShape,
+    pointer: Phaser.Input.Pointer,
+  ): void {
+    this.draggingSource = source;
+    if (source.type === 'deck') {
+      this.deckContainers[source.slot]?.setVisible(false);
+    }
 
     this.dragContainer = this.createShapeContainer(shape, this.cellSize);
     this.dragContainer.setDepth(50);
     this.updateDragPosition(pointer);
   }
 
+  private getActiveDragShape(): DeckShape | null {
+    if (!this.draggingSource) return null;
+    return this.draggingSource.type === 'deck'
+      ? this.session.deck[this.draggingSource.slot]
+      : this.session.holdShape;
+  }
+
   private updateDragPosition(pointer: Phaser.Input.Pointer): void {
-    if (this.draggingSlot === null || !this.dragContainer) return;
-    const shape = this.session.deck[this.draggingSlot];
-    if (!shape) return;
+    const shape = this.getActiveDragShape();
+    if (!shape || !this.dragContainer) return;
 
     const dragX = pointer.x;
     const dragY = pointer.y - DRAG_VERTICAL_OFFSET;
     this.dragContainer.setPosition(dragX, dragY);
 
-    // Compute top-left origin cell of the shape
     const topLeftX = dragX - (shape.width * this.cellSize) / 2;
     const topLeftY = dragY - (shape.height * this.cellSize) / 2;
     const originCol = Math.round((topLeftX - this.boardLeft) / this.cellSize);
@@ -391,7 +850,6 @@ export class GameScene extends Phaser.Scene {
       this.previewSprites.push(ghost);
     }
 
-    // Highlight rows & columns that would clear!
     const { rows, cols } = this.session.board.getFilledLines(hypothetical);
     for (const r of rows) {
       const rect = this.add
@@ -428,28 +886,46 @@ export class GameScene extends Phaser.Scene {
     this.lineHighlightRects = [];
   }
 
-  private finishDragging(): void {
-    const slot = this.draggingSlot;
+  private finishDragging(pointer: Phaser.Input.Pointer): void {
+    const source = this.draggingSource;
     const origin = this.hoverOrigin;
 
     this.dragContainer?.destroy();
     this.dragContainer = null;
-    this.draggingSlot = null;
+    this.draggingSource = null;
     this.hoverOrigin = null;
     this.clearPreview();
 
-    if (slot === null) return;
+    if (!source) return;
+
+    // Dropped onto Hold slot ("Segurar")?
+    if (
+      source.type === 'deck' &&
+      Math.abs(pointer.x - HOLD_X) <= 75 &&
+      Math.abs(pointer.y - DECK_Y) <= 85
+    ) {
+      if (this.session.holdFromDeck(source.slot)) {
+        this.ctx.audio.playSfx('click');
+        this.rebuildDeckAndHoldVisuals();
+        this.checkEndStatePopups();
+        return;
+      }
+    }
 
     if (origin) {
-      const result = this.session.placeFromDeck(slot, origin.row, origin.col);
+      const result =
+        source.type === 'deck'
+          ? this.session.placeFromDeck(source.slot, origin.row, origin.col)
+          : this.session.placeFromHold(origin.row, origin.col);
       if (result.placed) {
         this.onShapePlaced(result);
         return;
       }
     }
 
-    // Invalid drop: restore deck slot visibility
-    this.deckContainers[slot]?.setVisible(true);
+    if (source.type === 'deck') {
+      this.deckContainers[source.slot]?.setVisible(true);
+    }
   }
 
   private onShapePlaced(result: PlacementResult): void {
@@ -477,20 +953,19 @@ export class GameScene extends Phaser.Scene {
       this.boardOutline.setVisible(this.session.scoreTracker.combo > 1);
     }
 
-    // Update Classic best score live
+    storage.updateBestScore(this.session.scoreTracker.score, this.session.mode);
     if (this.session.mode === 'Classic') {
-      const isNewBest = storage.updateBestScore(this.session.scoreTracker.score);
-      if (isNewBest) {
-        this.bestOrLevelText.setText(`${this.session.scoreTracker.score}`);
-      }
       this.persistClassicIfPlaying();
     }
 
     this.syncBoardVisuals();
-    this.refreshTargetHud();
-    this.rebuildDeckVisuals();
+    this.refreshModeIndicators();
+    this.rebuildDeckAndHoldVisuals();
+    this.checkEndStatePopups();
+  }
 
-    // Check Win / PreFailed
+  private checkEndStatePopups(): void {
+    const { storage } = this.ctx;
     if (this.session.phase === 'WinWaiting') {
       this.time.delayedCall(450, () => {
         this.session.confirmWin();
@@ -509,9 +984,8 @@ export class GameScene extends Phaser.Scene {
   private spawnFloatingText(x: number, y: number, message: string, color: string): void {
     const txt = this.add
       .text(x, y, message, {
-        fontFamily: 'Segoe UI, sans-serif',
-        fontSize: '42px',
-        fontStyle: 'bold',
+        fontFamily: FONT,
+        fontSize: '40px',
         color,
         stroke: '#0d1526',
         strokeThickness: 8,
@@ -532,7 +1006,7 @@ export class GameScene extends Phaser.Scene {
   private persistClassicIfPlaying(): void {
     if (this.session.mode !== 'Classic') return;
     if (this.session.phase === 'Playing' || this.session.phase === 'Paused') {
-      const state = this.session.exportClassicState(this.ctx.storage.getBestScore());
+      const state = this.session.exportClassicState(this.ctx.storage.getBestScore('Classic'));
       this.ctx.storage.setClassicSave(state);
     } else if (this.session.phase === 'Failed') {
       this.ctx.storage.setClassicSave(null);
@@ -546,162 +1020,143 @@ export class GameScene extends Phaser.Scene {
     this.popupContainer = null;
   }
 
-  private createDialogPopup(title: string, width = 560, height = 540): Phaser.GameObjects.Container {
+  private createPopupBase(title: string, height = 580): Phaser.GameObjects.Container {
     this.clearPopup();
     this.ctx.audio.playSfx('bannerIn');
 
     const root = this.add.container(0, 0).setDepth(100);
-    const dim = this.add.rectangle(LOGICAL_W / 2, 640, LOGICAL_W, 1280, 0x060a16, 0.82).setInteractive();
-    const outer = this.add.nineslice(LOGICAL_W / 2, 640, 'uiPanelBg', undefined, width, height, 52, 52, 56, 56);
-    const inner = this.add.nineslice(
-      LOGICAL_W / 2,
-      668,
-      'uiPanelBg2',
-      undefined,
-      width - 48,
-      height - 130,
-      40,
-      40,
-      40,
-      40,
-    );
+    const dim = this.add.rectangle(LOGICAL_W / 2, 640, LOGICAL_W, 1280, 0x060a16, 0.78).setInteractive();
+    const card = this.add.nineslice(LOGICAL_W / 2, 620, 'guiPopupNavy', undefined, 550, height, 26, 26, 25, 39);
+    const ribbon = createGuiRibbon9Slice(this, LOGICAL_W / 2, 620 - height / 2 + 10, 400, 70);
 
     const heading = this.add
-      .text(LOGICAL_W / 2, 640 - height / 2 + 46, title, {
-        fontFamily: KIT_FONT,
-        fontSize: '36px',
-        color: '#ffffff',
-        stroke: '#0f172a',
-        strokeThickness: 7,
+      .text(LOGICAL_W / 2, 620 - height / 2 + 9, title, {
+        fontFamily: FONT,
+        fontSize: '34px',
+        color: '#ffd54f',
+        stroke: '#0d152a',
+        strokeThickness: 6,
       })
       .setOrigin(0.5);
 
-    root.add([dim, outer, inner, heading]);
-    this.popupContainer = root;
-    return root;
-  }
-
-  private createResultPopup(title: string, ribbonKey: string): Phaser.GameObjects.Container {
-    this.clearPopup();
-    this.ctx.audio.playSfx('bannerIn');
-
-    const root = this.add.container(0, 0).setDepth(100);
-    const dim = this.add.rectangle(LOGICAL_W / 2, 640, LOGICAL_W, 1280, 0x060a16, 0.82).setInteractive();
-
-    // Exact 6Result.jpg layout: radial glow behind ribbon + UI_Panel_Result shield + proportional ribbon
-    const glow = this.add
-      .image(LOGICAL_W / 2, 395, 'uiResultEff')
-      .setDisplaySize(380, 380)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setAlpha(0.55);
-    this.tweens.add({ targets: glow, angle: 360, duration: 14000, repeat: -1 });
-
-    const shield = this.add.image(LOGICAL_W / 2, 630, 'uiPanelResult').setDisplaySize(540, 560);
-    const ribbon = this.add.image(LOGICAL_W / 2, 390, ribbonKey).setDisplaySize(480, 112);
-
-    const heading = this.add
-      .text(LOGICAL_W / 2, 384, title, {
-        fontFamily: KIT_FONT,
-        fontSize: '38px',
-        color: '#ffffff',
-        stroke: '#0f172a',
-        strokeThickness: 8,
-      })
-      .setOrigin(0.5);
-
-    root.add([dim, glow, shield, ribbon, heading]);
+    root.add([dim, card, ribbon, heading]);
     this.popupContainer = root;
     return root;
   }
 
   private addPopupButton(
     root: Phaser.GameObjects.Container,
+    x: number,
     y: number,
-    btnKey: string,
+    w: number,
+    tex: string,
     label: string,
     onClick: () => void,
-    w = 340,
-    h = 84,
   ): void {
-    const container = this.add.container(LOGICAL_W / 2, y);
-    const vMargin = Math.min(30, Math.floor(h * 0.34));
-    const bg = this.add.nineslice(0, 0, btnKey, undefined, w, h, 38, 38, vMargin, vMargin);
+    const bg = createGuiButton9Slice(this, x, y, w, 76, tex);
     const txt = this.add
-      .text(0, -2, label, {
-        fontFamily: KIT_FONT,
-        fontSize: '26px',
+      .text(x, y - 4, label, {
+        fontFamily: FONT,
+        fontSize: '23px',
         color: '#ffffff',
-        stroke: '#0f172a',
-        strokeThickness: 6,
+        stroke: '#0d152a',
+        strokeThickness: 5,
       })
       .setOrigin(0.5);
-    container.add([bg, txt]);
-
-    const zone = this.add.zone(LOGICAL_W / 2, y, w, h).setInteractive({ useHandCursor: true });
-    zone.on('pointerdown', () => container.setScale(0.95));
-    zone.on('pointerout', () => container.setScale(1));
+    const zone = this.add.zone(x, y, w, 76).setInteractive({ useHandCursor: true });
     zone.on('pointerup', () => {
-      container.setScale(1);
       this.ctx.audio.playSfx('click');
       onClick();
     });
-    root.add([container, zone]);
+    root.add([bg, txt, zone]);
   }
 
+  /** Tela 4 — Pausa com 4 botões empilhados e confirmação Sim/Não para Recomeçar ou Desistir */
   private showPausePopup(): void {
-    const { i18n } = this.ctx;
-    const root = this.createDialogPopup('PAUSED', 540, 520);
-    this.addPopupButton(root, 540, 'uiBtnGreen', i18n.t('CONTINUE'), () => {
+    const root = this.createPopupBase('PAUSA', 560);
+    this.addPopupButton(root, LOGICAL_W / 2, 470, 390, 'guiBtnGreen', 'CONTINUAR', () => {
       this.clearPopup();
       this.session.resume();
     });
-    this.addPopupButton(root, 645, 'uiBtnBlue', i18n.t('RETRY'), () => {
-      this.clearPopup();
-      if (this.session.mode === 'Classic') this.ctx.storage.setClassicSave(null);
-      this.scene.restart();
+    this.addPopupButton(root, LOGICAL_W / 2, 560, 390, 'guiBtnBlue', 'RECOMEÇAR', () => {
+      this.showPauseConfirm('Tem certeza que deseja recomeçar?', () => {
+        this.clearPopup();
+        if (this.session.mode === 'Classic') this.ctx.storage.setClassicSave(null);
+        this.scene.restart();
+      });
     });
-    this.addPopupButton(root, 750, 'uiBtnRed', i18n.t('EXITGAME'), () => {
-      this.clearPopup();
-      this.scene.start(this.session.mode === 'Adventure' ? 'Map' : 'MainMenu');
+    this.addPopupButton(root, LOGICAL_W / 2, 650, 390, 'guiBtnPurple', 'CONFIGURAÇÕES', () => {
+      this.ctx.modal.showSettings(() => {});
+    });
+    this.addPopupButton(root, LOGICAL_W / 2, 740, 390, 'guiBtnRed', 'DESISTIR', () => {
+      this.showPauseConfirm('Tem certeza que deseja desistir?', () => {
+        this.clearPopup();
+        this.scene.start('MainMenu');
+      });
     });
   }
 
-  private showPreFailedPopup(): void {
-    const { i18n, config, storage, audio } = this.ctx;
-    const root = this.createDialogPopup(i18n.t('ALMOST'), 560, 560);
-    let remaining = config.failedTimerStart;
-
-    const sub = this.add
-      .text(LOGICAL_W / 2, 500, `${i18n.t('REVIVEWITHNEWSHAPES')}\n(${remaining}s)`, {
-        fontFamily: KIT_FONT,
-        fontSize: '25px',
-        color: '#1e293b',
+  private showPauseConfirm(message: string, onYes: () => void): void {
+    const root = this.createPopupBase('CONFIRMAR', 380);
+    const msg = this.add
+      .text(LOGICAL_W / 2, 585, message, {
+        fontFamily: FONT,
+        fontSize: '26px',
+        color: '#ffffff',
         align: 'center',
+        wordWrap: { width: 440 },
       })
       .setOrigin(0.5);
-    root.add(sub);
+    root.add(msg);
+    this.addPopupButton(root, LOGICAL_W / 2 - 115, 710, 200, 'guiBtnGreen', 'SIM', onYes);
+    this.addPopupButton(root, LOGICAL_W / 2 + 115, 710, 200, 'guiBtnGray', 'NÃO', () => this.showPausePopup());
+  }
 
-    this.addPopupButton(root, 600, 'uiBtnYellow', `${i18n.t('CONTINUE')} (${config.continuePrice})`, () => {
+  /** Tela 4 — Game Over / Continue (mantém tabuleiro escurecido atrás) */
+  private showPreFailedPopup(): void {
+    const { config, storage, audio } = this.ctx;
+    const root = this.createPopupBase('FIM DE JOGO?', 500);
+    let remaining = config.failedTimerStart;
+
+    const scoreTxt = this.add
+      .text(LOGICAL_W / 2, 480, `PONTUAÇÃO: ${this.session.scoreTracker.score}`, {
+        fontFamily: FONT,
+        fontSize: '36px',
+        color: '#ffffff',
+        stroke: '#0d152a',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5);
+
+    const tipTxt = this.add
+      .text(LOGICAL_W / 2, 555, `Dica: Use "Segurar" ou poderes para abrir espaço!\nTempo: ${remaining}s`, {
+        fontFamily: FONT,
+        fontSize: '20px',
+        color: '#b8d0ff',
+        align: 'center',
+        wordWrap: { width: 450 },
+      })
+      .setOrigin(0.5);
+
+    root.add([scoreTxt, tipTxt]);
+
+    // Footer: Desistir (left) and Continuar with coin cost (right)
+    this.addPopupButton(root, LOGICAL_W / 2 - 125, 760, 220, 'guiBtnGray', 'DESISTIR', () => {
+      this.clearPopup();
+      this.session.confirmFail();
+      this.persistClassicIfPlaying();
+      this.showFailedPopup();
+    });
+
+    this.addPopupButton(root, LOGICAL_W / 2 + 125, 760, 230, 'guiBtnGreen', `CONTINUAR (${config.continuePrice} BZ)`, () => {
       if (!storage.consumeCoins(config.continuePrice)) {
         this.ctx.modal.showCoinsShop();
         return;
       }
       this.clearPopup();
       this.session.revive();
-      this.rebuildDeckVisuals();
-    });
-
-    this.addPopupButton(root, 700, 'uiBtnGreen', i18n.t('WHATCHADS'), () => {
-      this.clearPopup();
-      this.session.revive();
-      this.rebuildDeckVisuals();
-    });
-
-    this.addPopupButton(root, 800, 'uiBtnDim', i18n.t('NO'), () => {
-      this.clearPopup();
-      this.session.confirmFail();
-      this.persistClassicIfPlaying();
-      this.showFailedPopup();
+      this.rebuildDeckAndHoldVisuals();
+      this.refreshModeIndicators();
     });
 
     this.countdownTimer = this.time.addEvent({
@@ -710,7 +1165,7 @@ export class GameScene extends Phaser.Scene {
       callback: () => {
         remaining--;
         audio.playSfx('warningTime', 0.5);
-        sub.setText(`${i18n.t('REVIVEWITHNEWSHAPES')}\n(${remaining}s)`);
+        tipTxt.setText(`Dica: Use "Segurar" ou poderes para abrir espaço!\nTempo: ${remaining}s`);
         if (remaining <= 0) {
           this.clearPopup();
           this.session.confirmFail();
@@ -722,53 +1177,61 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showFailedPopup(): void {
-    const { i18n, storage } = this.ctx;
+    const { storage } = this.ctx;
     if (this.session.mode === 'Classic') {
       storage.setClassicSave(null);
     }
-    const root = this.createResultPopup(i18n.t('YOULOSE'), 'uiRibbonRed');
-
-    const rowBg = this.add.nineslice(LOGICAL_W / 2, 540, 'uiTextRow', undefined, 400, 68, 20, 20, 16, 16);
+    if (this.session.mode === 'StarHunter') {
+      storage.addStars(this.session.getStarProgress().stars);
+    }
+    const root = this.createPopupBase('GAME OVER', 460);
     const info = this.add
-      .text(LOGICAL_W / 2, 542, `${i18n.t('YOURSCORE')}: ${this.session.scoreTracker.score}`, {
-        fontFamily: KIT_FONT,
-        fontSize: '30px',
+      .text(LOGICAL_W / 2, 535, `PONTUAÇÃO: ${this.session.scoreTracker.score}`, {
+        fontFamily: FONT,
+        fontSize: '36px',
         color: '#ffffff',
-        stroke: '#0f172a',
-        strokeThickness: 5,
+        stroke: '#0d152a',
+        strokeThickness: 6,
       })
       .setOrigin(0.5);
-    root.add([rowBg, info]);
+    const tip = this.add
+      .text(LOGICAL_W / 2, 600, 'Tente montar combos limpando várias linhas!', {
+        fontFamily: FONT,
+        fontSize: '20px',
+        color: '#b8d0ff',
+      })
+      .setOrigin(0.5);
+    root.add([info, tip]);
 
-    this.addPopupButton(root, 680, 'uiBtnGreen', i18n.t('RETRY'), () => {
+    this.addPopupButton(root, LOGICAL_W / 2 - 125, 750, 220, 'guiBtnGray', 'SAIR', () => {
+      this.clearPopup();
+      this.scene.start(this.session.isGemsOutMode ? 'Map' : 'MainMenu');
+    });
+    this.addPopupButton(root, LOGICAL_W / 2 + 125, 750, 230, 'guiBtnGreen', 'JOGAR DE NOVO', () => {
       this.clearPopup();
       this.scene.restart();
-    }, 320, 86);
-    this.addPopupButton(root, 785, 'uiBtnBlue', i18n.t('EXITGAME'), () => {
-      this.clearPopup();
-      this.scene.start(this.session.mode === 'Adventure' ? 'Map' : 'MainMenu');
-    }, 320, 86);
+    });
   }
 
   private showWinPopup(): void {
-    const { i18n, audio, levels } = this.ctx;
+    const { audio, levels } = this.ctx;
     audio.playSfx('coins');
-    const root = this.createResultPopup(i18n.t('YOUWIN'), 'uiRibbonMint');
+    const root = this.createPopupBase('VITÓRIA!', 520);
 
-    const winIcon = fitIcon(this.add.image(LOGICAL_W / 2, 545, 'uiIconTrophy'), 120, 120);
+    const winIcon = this.add.image(LOGICAL_W / 2, 520, 'winIcon').setDisplaySize(120, 120);
     root.add(winIcon);
 
     const hasNext = this.session.levelNumber < levels.getAllLevels().length;
     if (hasNext) {
-      this.addPopupButton(root, 685, 'uiBtnGreen', i18n.t('NEXTLEVEL'), () => {
+      this.addPopupButton(root, LOGICAL_W / 2, 675, 360, 'guiBtnGreen', 'PRÓXIMO NÍVEL', () => {
         this.clearPopup();
-        this.ctx.launchParams = { mode: 'Adventure', levelNumber: this.session.levelNumber + 1 };
+        this.ctx.launchParams = { mode: 'GemsOut', levelNumber: this.session.levelNumber + 1 };
         this.scene.restart();
-      }, 320, 86);
+      });
     }
-    this.addPopupButton(root, 790, 'uiBtnBlue', i18n.t('EXITGAME'), () => {
+    this.addPopupButton(root, LOGICAL_W / 2, 770, 360, 'guiBtnBlue', 'MAPA', () => {
       this.clearPopup();
       this.scene.start('Map');
-    }, 320, 86);
+    });
   }
 }

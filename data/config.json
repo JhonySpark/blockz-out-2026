@@ -1,29 +1,40 @@
 {
   "seed": 1337,
-  "startingCoins": 10,
-  "coinsForAd": 2,
+  "startingCoins": 50,
+  "coinsForAd": 10,
   "scorePerLine": 10,
   "resetComboAfterMoves": 3,
   "continuePrice": 15,
   "failedTimerStart": 5,
   "maxLevelsInRow": 8,
   "maxRows": 8,
-  "spinCost": 10,
+  "spinCost": 15,
+  "luckySpinCooldownMs": 14400000,
+  "timeAttackSeconds": 120,
+  "timeAttackBonusPerLine": 4,
+  "starHunterThresholds": [100, 250, 500],
+  "powerUpPrices": {
+    "rotate": 10,
+    "swap": 10,
+    "bomb": 20,
+    "hammer": 15
+  },
   "dailyBonusRewards": [
-    2,
+    5,
     10,
-    20,
-    30,
+    15,
+    25,
     40,
-    80
+    60,
+    100
   ],
   "spinRewards": [
-    1,
-    20,
-    2,
-    3,
+    5,
+    50,
     10,
-    6
+    15,
+    30,
+    20
   ],
   "volume": {
     "value": 0.7,

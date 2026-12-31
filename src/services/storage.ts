@@ -1,11 +1,24 @@
-import type { ClassicSaveState, LevelDef, LevelType, ShapeDef } from '../game/types';
+import type { ClassicSaveState, GameMode, LevelDef, LevelType, PowerUpId, ShapeDef } from '../game/types';
 
 export type LanguageCode = 'en' | 'es' | 'pt';
+export type CanonicalMode = 'Classic' | 'GemsOut' | 'TimeAttack' | 'StarHunter';
+
+export interface LeaderboardEntry {
+  rank: number;
+  name: string;
+  score: number;
+  isPlayer: boolean;
+}
 
 export interface PlayerSaveData {
   version: number;
+  playerName: string;
+  googleConnected: boolean;
   coins: number;
   bestScore: number;
+  bestScores: Record<CanonicalMode, number>;
+  starsTotal: number;
+  inventory: Record<PowerUpId, number>;
   unlockedLevel: number;
   completedLevelTypes: Record<string, LevelType>;
   classicSave: ClassicSaveState | null;
@@ -19,12 +32,17 @@ export interface PlayerSaveData {
     streakIndex: number;
   };
   lastFreeSpinDate: string | null;
+  lastFreeSpinAt: number;
   noAds: boolean;
   customLevels: LevelDef[];
   customShapes: ShapeDef[] | null;
 }
 
 const STORAGE_KEY = 'blockz_out_save_v1';
+
+export function normalizeMode(mode: GameMode): CanonicalMode {
+  return mode === 'Adventure' ? 'GemsOut' : mode;
+}
 
 /**
  * Safe persistence service wrapping localStorage with an in-memory fallback
@@ -34,16 +52,31 @@ export class StorageService {
   private memoryFallback = new Map<string, string>();
   private data: PlayerSaveData;
 
-  constructor(startingCoins = 10) {
+  constructor(startingCoins = 50) {
     this.data = this.createDefault(startingCoins);
     this.load();
   }
 
   private createDefault(startingCoins: number): PlayerSaveData {
     return {
-      version: 1,
+      version: 3,
+      playerName: 'Jogador',
+      googleConnected: false,
       coins: startingCoins,
       bestScore: 0,
+      bestScores: {
+        Classic: 0,
+        GemsOut: 0,
+        TimeAttack: 0,
+        StarHunter: 0,
+      },
+      starsTotal: 0,
+      inventory: {
+        rotate: 20,
+        swap: 20,
+        bomb: 20,
+        hammer: 20,
+      },
       unlockedLevel: 1,
       completedLevelTypes: {},
       classicSave: null,
@@ -51,9 +84,10 @@ export class StorageService {
       soundEnabled: true,
       musicEnabled: true,
       vibrationEnabled: true,
-      language: 'en',
+      language: 'pt',
       dailyBonus: { lastClaimDate: null, streakIndex: 0 },
       lastFreeSpinDate: null,
+      lastFreeSpinAt: 0,
       noAds: false,
       customLevels: [],
       customShapes: null,
@@ -88,7 +122,22 @@ export class StorageService {
     if (!raw) return;
     try {
       const parsed = JSON.parse(raw) as Partial<PlayerSaveData>;
-      this.data = { ...this.data, ...parsed };
+      this.data = {
+        ...this.data,
+        ...parsed,
+        bestScores: { ...this.data.bestScores, ...(parsed.bestScores ?? {}) },
+        inventory: { ...this.data.inventory, ...(parsed.inventory ?? {}) },
+        dailyBonus: { ...this.data.dailyBonus, ...(parsed.dailyBonus ?? {}) },
+      };
+      // One-time migration to v3: boost existing player inventory to at least 20 of each item
+      if ((parsed.version ?? 1) < 3) {
+        this.data.inventory.rotate = Math.max(20, this.data.inventory.rotate ?? 0);
+        this.data.inventory.swap = Math.max(20, this.data.inventory.swap ?? 0);
+        this.data.inventory.bomb = Math.max(20, this.data.inventory.bomb ?? 0);
+        this.data.inventory.hammer = Math.max(20, this.data.inventory.hammer ?? 0);
+        this.data.version = 3;
+        this.save();
+      }
     } catch {
       // keep defaults if corrupted
     }
@@ -119,17 +168,120 @@ export class StorageService {
     return true;
   }
 
-  public getBestScore(): number {
-    return this.data.bestScore;
+  public getBestScore(mode: GameMode = 'Classic'): number {
+    const key = normalizeMode(mode);
+    return Math.max(key === 'Classic' ? this.data.bestScore : 0, this.data.bestScores[key] ?? 0);
   }
 
-  public updateBestScore(score: number): boolean {
-    if (score > this.data.bestScore) {
-      this.data.bestScore = score;
-      this.save();
-      return true;
+  public updateBestScore(score: number, mode: GameMode = 'Classic'): boolean {
+    const key = normalizeMode(mode);
+    let updated = false;
+    if (score > (this.data.bestScores[key] ?? 0)) {
+      this.data.bestScores[key] = score;
+      updated = true;
     }
-    return false;
+    if (key === 'Classic' && score > this.data.bestScore) {
+      this.data.bestScore = score;
+      updated = true;
+    }
+    if (updated) this.save();
+    return updated;
+  }
+
+  public addStars(count: number): void {
+    if (count <= 0) return;
+    this.data.starsTotal += count;
+    this.save();
+  }
+
+  public getPowerUpCount(id: PowerUpId): number {
+    return this.data.inventory[id] ?? 0;
+  }
+
+  public addPowerUp(id: PowerUpId, amount = 1): number {
+    this.data.inventory[id] = Math.max(0, (this.data.inventory[id] ?? 0) + amount);
+    this.save();
+    return this.data.inventory[id];
+  }
+
+  public consumePowerUp(id: PowerUpId): boolean {
+    const cur = this.data.inventory[id] ?? 0;
+    if (cur <= 0) return false;
+    this.data.inventory[id] = cur - 1;
+    this.save();
+    return true;
+  }
+
+  public setGoogleConnected(connected: boolean, playerName?: string): void {
+    this.data.googleConnected = connected;
+    if (playerName) this.data.playerName = playerName;
+    else if (connected && this.data.playerName === 'Jogador') this.data.playerName = 'Google Player';
+    this.save();
+  }
+
+  public getLeaderboard(mode: GameMode): LeaderboardEntry[] {
+    const key = normalizeMode(mode);
+    const seedEntries: Record<CanonicalMode, Array<{ name: string; score: number }>> = {
+      Classic: [
+        { name: 'AnaPaula', score: 2450 },
+        { name: 'LucasBR', score: 1980 },
+        { name: 'MestreBloco', score: 1640 },
+        { name: 'SkyWalker', score: 1320 },
+        { name: 'JuhGamer', score: 980 },
+        { name: 'Pedro_99', score: 750 },
+        { name: 'KiraPlay', score: 540 },
+        { name: 'NandoX', score: 420 },
+        { name: 'LiaPuzzle', score: 280 },
+      ],
+      GemsOut: [
+        { name: 'GemMaster', score: 1850 },
+        { name: 'CrystalPro', score: 1520 },
+        { name: 'RubyStar', score: 1290 },
+        { name: 'Davi_BR', score: 1050 },
+        { name: 'SofiaGame', score: 890 },
+        { name: 'RafaTop', score: 670 },
+        { name: 'BiaZ', score: 490 },
+        { name: 'LeoBlock', score: 340 },
+        { name: 'Caio99', score: 190 },
+      ],
+      TimeAttack: [
+        { name: 'FlashCube', score: 1620 },
+        { name: 'TurboMax', score: 1410 },
+        { name: 'SpeedyBR', score: 1180 },
+        { name: 'ViniFast', score: 940 },
+        { name: 'GabiRush', score: 780 },
+        { name: 'Theo_X', score: 610 },
+        { name: 'NinaPlay', score: 430 },
+        { name: 'IgorZ', score: 290 },
+        { name: 'Duda10', score: 160 },
+      ],
+      StarHunter: [
+        { name: 'StarLord', score: 2100 },
+        { name: 'NovaBR', score: 1740 },
+        { name: 'CosmoKid', score: 1450 },
+        { name: 'LunaPlay', score: 1120 },
+        { name: 'ArthurZ', score: 860 },
+        { name: 'MelStar', score: 640 },
+        { name: 'Gui_07', score: 470 },
+        { name: 'TaisBR', score: 310 },
+        { name: 'EnzoPro', score: 150 },
+      ],
+    };
+
+    const playerScore = this.getBestScore(key);
+    const merged = [
+      ...seedEntries[key].map(e => ({ ...e, isPlayer: false })),
+      { name: this.data.playerName || 'Você', score: playerScore, isPlayer: true },
+    ]
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+
+    return merged.map((e, idx) => ({
+      rank: idx + 1,
+      name: e.name,
+      score: e.score,
+      isPlayer: e.isPlayer,
+    }));
   }
 
   public getUnlockedLevel(): number {
@@ -184,12 +336,21 @@ export class StorageService {
     return this.data.coins;
   }
 
-  public canFreeSpin(todayIso: string): boolean {
+  public canFreeSpin(todayIso: string, cooldownMs = 14400000, now = Date.now()): boolean {
+    if (this.data.lastFreeSpinAt > 0) {
+      return now - this.data.lastFreeSpinAt >= cooldownMs;
+    }
     return this.data.lastFreeSpinDate !== todayIso;
   }
 
-  public markFreeSpinUsed(todayIso: string): void {
+  public getFreeSpinRemainingMs(cooldownMs = 14400000, now = Date.now()): number {
+    if (this.data.lastFreeSpinAt <= 0) return 0;
+    return Math.max(0, cooldownMs - (now - this.data.lastFreeSpinAt));
+  }
+
+  public markFreeSpinUsed(todayIso: string, now = Date.now()): void {
     this.data.lastFreeSpinDate = todayIso;
+    this.data.lastFreeSpinAt = now;
     this.save();
   }
 
@@ -216,7 +377,7 @@ export class StorageService {
     this.save();
   }
 
-  public resetAll(startingCoins = 10): void {
+  public resetAll(startingCoins = 50): void {
     this.data = this.createDefault(startingCoins);
     this.save();
   }

@@ -18,20 +18,56 @@ export class BootScene extends Phaser.Scene {
 
   preload(): void {
     const { width, height } = this.scale;
-    const barBg = this.add.rectangle(width / 2, height / 2 + 40, 360, 18, 0x1c2541).setOrigin(0.5);
-    const barFill = this.add.rectangle(width / 2 - 176, height / 2 + 40, 0, 12, 0x4cd964).setOrigin(0, 0.5);
-    const loadingText = this.add
-      .text(width / 2, height / 2, this.ctx.i18n.t('LOADING'), {
-        fontFamily: 'LuckiestGuy, Segoe UI, sans-serif',
-        fontSize: '32px',
+
+    // Decorative corner blocks (no navigation function)
+    const decoColors = [0xff5e5e, 0xf6d134, 0x14c328, 0x2c65f4, 0xc85aef, 0xffa632];
+    const decoCoords = [
+      [54, 90, 0], [108, 90, 0], [54, 144, 0],
+      [width - 54, 90, 1], [width - 108, 90, 1], [width - 54, 144, 1],
+      [54, height - 340, 2], [54, height - 286, 2], [108, height - 286, 2],
+      [width - 54, height - 340, 3], [width - 54, height - 286, 3], [width - 108, height - 286, 3],
+    ];
+    for (const [dx, dy, ci] of decoCoords) {
+      const box = this.add.rectangle(dx, dy, 46, 46, decoColors[ci % decoColors.length], 0.85);
+      box.setStrokeStyle(3, 0xffffff, 0.35);
+    }
+
+    // Center logo
+    this.add
+      .text(width / 2, height / 2 - 40, 'BLOCKZ OUT', {
+        fontFamily: 'Lilita One, Segoe UI, sans-serif',
+        fontSize: '82px',
         color: '#ffd54f',
-        stroke: '#0d1730',
+        stroke: '#121b38',
+        strokeThickness: 16,
+      })
+      .setOrigin(0.5);
+    this.add
+      .text(width / 2, height / 2 + 28, 'HYPERCASUAL PUZZLE', {
+        fontFamily: 'Lilita One, Segoe UI, sans-serif',
+        fontSize: '24px',
+        color: '#9ec5ff',
+        letterSpacing: 4,
+      })
+      .setOrigin(0.5);
+
+    // Footer horizontal progress bar + "Carregando..."
+    const barBg = this.add.rectangle(width / 2, height - 165, 440, 28, 0x162040).setOrigin(0.5);
+    barBg.setStrokeStyle(3, 0x4c6cb8, 1);
+    const barFill = this.add.rectangle(width / 2 - 214, height - 165, 0, 18, 0x4cd964).setOrigin(0, 0.5);
+
+    const loadingText = this.add
+      .text(width / 2, height - 118, 'Carregando...', {
+        fontFamily: 'Lilita One, Segoe UI, sans-serif',
+        fontSize: '26px',
+        color: '#ffffff',
+        stroke: '#121b38',
         strokeThickness: 6,
       })
       .setOrigin(0.5);
 
     this.load.on('progress', (p: number) => {
-      barFill.width = 352 * p;
+      barFill.width = 428 * p;
     });
     this.load.on('complete', () => {
       barBg.destroy();
@@ -53,7 +89,9 @@ export class BootScene extends Phaser.Scene {
 
     const asked = params.get('scene');
     if (asked === 'Game') {
-      this.ctx.launchParams = { mode: 'Classic', levelNumber: 1 };
+      const m = (params.get('mode') as 'Classic' | 'GemsOut' | 'TimeAttack' | 'StarHunter' | null) ?? 'Classic';
+      const lvl = Number(params.get('level') ?? 1) || 1;
+      this.ctx.launchParams = { mode: m, levelNumber: lvl };
       this.scene.start('Game');
     } else if (asked === 'Map') {
       this.scene.start('Map');
