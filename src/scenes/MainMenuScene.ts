@@ -101,26 +101,11 @@ export class MainMenuScene extends Phaser.Scene {
     this.cardContainer = this.add.container(width / 2, 635);
     this.renderModeCard();
 
-    // Prominent Hero Play Button lowered
-    this.createPlayButton(width / 2, 950);
+    // Prominent Hero Play Button
+    this.createPlayButton(width / 2, 975);
 
-    // Bottom Dock + 3-position Mode Selector
-    const dock = this.add.graphics();
-    dock.fillStyle(0x061430, 0.88);
-    dock.fillRoundedRect(14, 1055, width - 28, 170, 26);
-    dock.lineStyle(2.5, 0x2563eb, 0.85);
-    dock.strokeRoundedRect(14, 1055, width - 28, 170, 26);
-
-    this.add
-      .text(width / 2, 1081, 'ESCOLHA O MODO DE JOGO', {
-        fontFamily: GUI_FONT,
-        fontSize: '16px',
-        color: '#93c5fd',
-        letterSpacing: 2,
-      })
-      .setOrigin(0.5);
-
-    this.selectorContainer = this.add.container(width / 2, 1153);
+    // Full-width Bottom Tab Bar (all 4 modes, raised active tab)
+    this.selectorContainer = this.add.container(0, 0);
     this.renderModeSelector();
 
     if (storage.canClaimDailyBonus(todayIso) && !this.registry.get('dailyShown')) {
@@ -467,44 +452,100 @@ export class MainMenuScene extends Phaser.Scene {
   private renderModeSelector(): void {
     this.selectorContainer.removeAll(true);
     const { audio } = this.ctx;
+    const { width, height } = this.scale;
 
-    const total = MODES.length;
-    const leftIdx = (this.selectedIndex - 1 + total) % total;
-    const centerIdx = this.selectedIndex;
-    const rightIdx = (this.selectedIndex + 1) % total;
+    const barH = 112;
+    const barTop = height - barH;
+    const raisedH = 136;
+    const raisedTop = height - raisedH;
 
-    const slots = [
-      { idx: leftIdx, x: -214, w: 184, h: 74, selected: false },
-      { idx: centerIdx, x: 0, w: 222, h: 90, selected: true },
-      { idx: rightIdx, x: 214, w: 184, h: 74, selected: false },
-    ];
+    // 4 tabs spanning 100% of width (active tab slightly wider: 210px, others 170px -> 720px total)
+    const activeW = 210;
+    const idleW = (width - activeW) / (MODES.length - 1);
 
-    for (const slot of slots) {
-      const m = MODES[slot.idx];
-      const tex = slot.selected ? 'guiBtnYellow' : 'guiBtnBlue';
-      const item = this.add.container(slot.x, 0);
-      item.add([
-        createGuiButton9Slice(this, 0, 0, slot.w, slot.h, tex),
-        this.add
-          .text(0, -4, m.title, {
+    // Base bar background
+    const baseG = this.add.graphics();
+    baseG.fillStyle(0x082254, 0.98);
+    baseG.fillRect(0, barTop, width, barH);
+    // Subtle top glossy highlight inside bar
+    baseG.fillStyle(0x1e4ea8, 0.35);
+    baseG.fillRect(0, barTop + 4, width, 16);
+    // Crisp golden-blue top border line across the bar
+    baseG.lineStyle(4, 0xffd54f, 1);
+    baseG.lineBetween(0, barTop, width, barTop);
+    this.selectorContainer.add(baseG);
+
+    let cursorX = 0;
+    MODES.forEach((m, idx) => {
+      const isSelected = idx === this.selectedIndex;
+      const w = isSelected ? activeW : idleW;
+      const cx = cursorX + w / 2;
+
+      if (!isSelected) {
+        // Vertical divider on right edge
+        const div = this.add.graphics();
+        div.lineStyle(2, 0x04122e, 0.9);
+        div.lineBetween(cursorX + w, barTop + 6, cursorX + w, height);
+        this.selectorContainer.add(div);
+
+        const icon = this.add
+          .image(cx, barTop + 42, m.icon)
+          .setDisplaySize(46, 46)
+          .setAlpha(0.88);
+        const idleLabel = this.add
+          .text(cx, height - 20, m.title, {
             fontFamily: GUI_FONT,
-            fontSize: slot.selected ? '22px' : '16px',
-            color: slot.selected ? '#3b2400' : '#ffffff',
-            stroke: slot.selected ? '#fff3c4' : '#0d152a',
-            strokeThickness: slot.selected ? 2 : 4,
+            fontSize: '15px',
+            color: '#b8d0ff',
+            stroke: '#040d21',
+            strokeThickness: 4,
           })
-          .setOrigin(0.5),
-      ]);
-      const hit = this.add.zone(slot.x, 0, slot.w, slot.h).setInteractive({ useHandCursor: true });
+          .setOrigin(0.5);
+        this.selectorContainer.add([icon, idleLabel]);
+      } else {
+        // Raised active tab popping above the bar (matches Clash/Royal Match style in our navy/gold palette)
+        const tabG = this.add.graphics();
+        // Outer shadow
+        tabG.fillStyle(0x040d21, 0.55);
+        tabG.fillRoundedRect(cursorX - 2, raisedTop - 2, w + 4, raisedH + 10, { tl: 22, tr: 22, bl: 0, br: 0 });
+        // Bright royal blue fill
+        tabG.fillStyle(0x1557c7, 1);
+        tabG.fillRoundedRect(cursorX, raisedTop, w, raisedH + 6, { tl: 20, tr: 20, bl: 0, br: 0 });
+        // Top highlight sheen
+        tabG.fillStyle(0x3b82f6, 0.55);
+        tabG.fillRoundedRect(cursorX + 4, raisedTop + 4, w - 8, 28, { tl: 16, tr: 16, bl: 6, br: 6 });
+        // Gold border around the raised tab
+        tabG.lineStyle(4, 0xffd54f, 1);
+        tabG.strokeRoundedRect(cursorX + 1, raisedTop + 1, w - 2, raisedH + 8, { tl: 20, tr: 20, bl: 0, br: 0 });
+
+        const icon = this.add.image(cx, raisedTop + 48, m.icon).setDisplaySize(64, 64);
+        const label = this.add
+          .text(cx, height - 24, m.title, {
+            fontFamily: GUI_FONT,
+            fontSize: '21px',
+            color: '#ffffff',
+            stroke: '#061229',
+            strokeThickness: 6,
+          })
+          .setOrigin(0.5);
+
+        this.selectorContainer.add([tabG, icon, label]);
+      }
+
+      const hit = this.add
+        .zone(cx, isSelected ? raisedTop + raisedH / 2 : barTop + barH / 2, w, isSelected ? raisedH : barH)
+        .setInteractive({ useHandCursor: true });
       hit.on('pointerup', () => {
-        if (slot.idx === this.selectedIndex) return;
+        if (idx === this.selectedIndex) return;
         audio.playSfx('click');
-        this.selectedIndex = slot.idx;
+        this.selectedIndex = idx;
         this.renderModeCard();
         this.renderModeSelector();
       });
-      this.selectorContainer.add([item, hit]);
-    }
+      this.selectorContainer.add(hit);
+
+      cursorX += w;
+    });
   }
 
   private refreshHud(): void {
