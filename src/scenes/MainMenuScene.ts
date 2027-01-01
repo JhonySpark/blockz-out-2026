@@ -1,14 +1,14 @@
-import * as Phaser from 'phaser';
-import mapChaptersData from '../../data/map-chapters.json';
-import type { AppContext } from '../appContext';
-import type { CanonicalMode } from '../services/storage';
+import * as Phaser from "phaser";
+import mapChaptersData from "../../data/map-chapters.json";
+import type { AppContext } from "../appContext";
+import type { CanonicalMode } from "../services/storage";
 import {
   createCasualCard,
   createGuiButton9Slice,
   createHudPill,
   GUI_FONT,
-} from '../ui/guiHelpers';
-import { loadMapChapterPoints } from '../ui/devLayoutStorage';
+} from "../ui/guiHelpers";
+import { loadMapChapterPoints } from "../ui/devLayoutStorage";
 
 interface ModeMeta {
   id: CanonicalMode;
@@ -22,31 +22,31 @@ interface ModeMeta {
 
 const MODES: ModeMeta[] = [
   {
-    id: 'TimeAttack',
-    title: 'TIME ATTACK',
-    goal: 'Corra contra o tempo • +4s por linha!',
-    bgKey: 'bg4',
+    id: "TimeAttack",
+    title: "TIME ATTACK",
+    goal: "Corra contra o tempo • +4s por linha!",
+    bgKey: "bg4",
     bgTint: 0xffb36b,
     accentHex: 0xf97316,
-    icon: 'guiIconHourglass',
+    icon: "guiIconHourglass",
   },
   {
-    id: 'GemsOut',
-    title: 'GEMS OUT',
-    goal: 'Avance pela trilha coletando gemas!',
-    bgKey: 'mapChapter1',
+    id: "GemsOut",
+    title: "GEMS OUT",
+    goal: "Avance pela trilha coletando gemas!",
+    bgKey: "mapChapter1",
     bgTint: 0xffffff,
     accentHex: 0x22c55e,
-    icon: 'guiIconGem',
+    icon: "guiIconGem",
   },
   {
-    id: 'StarHunter',
-    title: 'STAR HUNTER',
-    goal: 'Bata metas e colete estrelas!',
-    bgKey: 'mainBg',
+    id: "StarHunter",
+    title: "STAR HUNTER",
+    goal: "Bata metas e colete estrelas!",
+    bgKey: "mainBg",
     bgTint: 0xffffff,
     accentHex: 0xfacc15,
-    icon: 'guiIconStarOn',
+    icon: "guiIconStarOn",
   },
 ];
 
@@ -79,7 +79,7 @@ export class MainMenuScene extends Phaser.Scene {
   private selectorContainer!: Phaser.GameObjects.Container;
 
   constructor(ctx: AppContext) {
-    super('MainMenu');
+    super("MainMenu");
     this.ctx = ctx;
   }
 
@@ -87,13 +87,17 @@ export class MainMenuScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const { storage, audio, modal, todayIso } = this.ctx;
 
-    this.input.once('pointerup', () => audio.startMusic());
+    this.input.once("pointerup", () => audio.startMusic());
 
     // Start on the chapter containing the player's current unlocked level
-    this.mapChapterIndex = Math.floor(Math.max(0, storage.getUnlockedLevel() - 1) / 10);
+    this.mapChapterIndex = Math.floor(
+      Math.max(0, storage.getUnlockedLevel() - 1) / 10,
+    );
 
     // Dynamic full-screen background per mode
-    this.bgImage = this.add.image(width / 2, height / 2, MODES[this.selectedIndex].bgKey).setDisplaySize(width, height);
+    this.bgImage = this.add
+      .image(width / 2, height / 2, MODES[this.selectedIndex].bgKey)
+      .setDisplaySize(width, height);
 
     // Dynamic center stage (Pedestal or Level Trail)
     this.stageContainer = this.add.container(0, 0);
@@ -113,9 +117,14 @@ export class MainMenuScene extends Phaser.Scene {
     this.renderModeStage();
     this.renderModeSelector();
 
-    if (storage.canClaimDailyBonus(todayIso) && !this.registry.get('dailyShown')) {
-      this.registry.set('dailyShown', true);
-      this.time.delayedCall(400, () => modal.showDailyBonus(() => this.refreshHud()));
+    if (
+      storage.canClaimDailyBonus(todayIso) &&
+      !this.registry.get("dailyShown")
+    ) {
+      this.registry.set("dailyShown", true);
+      this.time.delayedCall(400, () =>
+        modal.showDailyBonus(() => this.refreshHud()),
+      );
     }
   }
 
@@ -138,7 +147,18 @@ export class MainMenuScene extends Phaser.Scene {
     const xpRatio = Math.min(1, (((levelNum - 1) % 10) + 1) / 10);
 
     this.add
-      .nineslice(xpBarX, xpBarY, 'guiSlider01Bg', undefined, xpBarW, xpBarH, 11, 11, 11, 11)
+      .nineslice(
+        xpBarX,
+        xpBarY,
+        "guiSlider01Bg",
+        undefined,
+        xpBarW,
+        xpBarH,
+        11,
+        11,
+        11,
+        11,
+      )
       .setOrigin(0, 0.5)
       .setTint(0x132242)
       .setDepth(21);
@@ -147,18 +167,32 @@ export class MainMenuScene extends Phaser.Scene {
     const fillScale = fillH / 48;
     const fillDisplayW = Math.max(24, (xpBarW - 6) * xpRatio);
     this.add
-      .nineslice(xpBarX + 3, xpBarY, 'guiSlider01FillBlue', undefined, fillDisplayW / fillScale, 48, 14, 15, 23, 25)
+      .nineslice(
+        xpBarX + 3,
+        xpBarY,
+        "guiSlider01FillBlue",
+        undefined,
+        fillDisplayW / fillScale,
+        48,
+        14,
+        15,
+        23,
+        25,
+      )
       .setOrigin(0, 0.5)
       .setScale(fillScale)
       .setDepth(22);
 
-    this.add.image(44, 54, 'guiIconLevelFrame').setDisplaySize(54, 66).setDepth(23);
+    this.add
+      .image(44, 54, "guiIconLevelFrame")
+      .setDisplaySize(54, 66)
+      .setDepth(23);
     this.add
       .text(44, 51, `${levelNum}`, {
         fontFamily: GUI_FONT,
-        fontSize: '26px',
-        color: '#ffffff',
-        stroke: '#07142b',
+        fontSize: "26px",
+        color: "#ffffff",
+        stroke: "#07142b",
         strokeThickness: 6,
       })
       .setOrigin(0.5)
@@ -167,9 +201,9 @@ export class MainMenuScene extends Phaser.Scene {
     this.playerNameText = this.add
       .text(78, 36, storage.snapshot.playerName, {
         fontFamily: GUI_FONT,
-        fontSize: '21px',
-        color: '#ffffff',
-        stroke: '#050d1c',
+        fontSize: "21px",
+        color: "#ffffff",
+        stroke: "#050d1c",
         strokeThickness: 5,
       })
       .setOrigin(0, 0.5)
@@ -178,9 +212,9 @@ export class MainMenuScene extends Phaser.Scene {
     this.add
       .text(xpBarX + xpBarW / 2 + 6, xpBarY - 1, `NV ${levelNum}/120`, {
         fontFamily: GUI_FONT,
-        fontSize: '16px',
-        color: '#ffffff',
-        stroke: '#050d1c',
+        fontSize: "16px",
+        color: "#ffffff",
+        stroke: "#050d1c",
         strokeThickness: 4,
       })
       .setOrigin(0.5)
@@ -194,32 +228,52 @@ export class MainMenuScene extends Phaser.Scene {
 
     const cbG = this.add.graphics().setDepth(21);
     cbG.fillStyle(0x26100a, 0.96);
-    cbG.fillRoundedRect(coinBarX - coinBarW / 2, coinBarY - coinBarH / 2, coinBarW, coinBarH, 9);
+    cbG.fillRoundedRect(
+      coinBarX - coinBarW / 2,
+      coinBarY - coinBarH / 2,
+      coinBarW,
+      coinBarH,
+      9,
+    );
 
-    this.add.image(coinBarX - coinBarW / 2 + 20, coinBarY, 'guiResBtnYellow').setDisplaySize(32, 34).setDepth(22);
     this.add
-      .image(coinBarX - coinBarW / 2 + 20, coinBarY - 1, 'guiResIconAdd')
+      .image(coinBarX - coinBarW / 2 + 20, coinBarY, "guiResBtnYellow")
+      .setDisplaySize(32, 34)
+      .setDepth(22);
+    this.add
+      .image(coinBarX - coinBarW / 2 + 20, coinBarY - 1, "guiResIconAdd")
       .setDisplaySize(15, 15)
       .setTint(0x7a3408)
       .setDepth(23);
 
     this.coinsText = this.add
-      .text(coinBarX + 58, coinBarY - 1, storage.getCoins().toLocaleString('en-US'), {
-        fontFamily: GUI_FONT,
-        fontSize: '22px',
-        color: '#ffffff',
-        stroke: '#140804',
-        strokeThickness: 4,
-      })
+      .text(
+        coinBarX + 58,
+        coinBarY - 1,
+        storage.getCoins().toLocaleString("en-US"),
+        {
+          fontFamily: GUI_FONT,
+          fontSize: "22px",
+          color: "#ffffff",
+          stroke: "#140804",
+          strokeThickness: 4,
+        },
+      )
       .setOrigin(1, 0.5)
       .setDepth(22);
 
-    this.add.image(coinBarX + coinBarW / 2 - 2, coinBarY, 'guiIconGold').setDisplaySize(46, 50).setDepth(23);
+    this.add
+      .image(coinBarX + coinBarW / 2 - 2, coinBarY, "guiIconGold")
+      .setDisplaySize(46, 50)
+      .setDepth(23);
 
-    const shopHit = this.add.zone(coinBarX, coinBarY, coinBarW + 16, coinBarH + 10).setInteractive({ useHandCursor: true }).setDepth(25);
-    shopHit.on('pointerup', () => {
-      audio.playSfx('click');
-      modal.showCoinsShop(() => this.refreshHud(), 'coins');
+    const shopHit = this.add
+      .zone(coinBarX, coinBarY, coinBarW + 16, coinBarH + 10)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(25);
+    shopHit.on("pointerup", () => {
+      audio.playSfx("click");
+      modal.showCoinsShop(() => this.refreshHud(), "coins");
     });
 
     // FAR RIGHT: Flush-Right Settings Tab
@@ -230,17 +284,33 @@ export class MainMenuScene extends Phaser.Scene {
     const settingsBtn = this.add.container(setX, setY).setDepth(23);
     const flushScale = setH / 132;
     const flushBg = this.add
-      .nineslice(0, 0, 'guiBtnFlushRight', undefined, setW / flushScale, 132, 30, 0, 20, 20)
+      .nineslice(
+        0,
+        0,
+        "guiBtnFlushRight",
+        undefined,
+        setW / flushScale,
+        132,
+        30,
+        0,
+        20,
+        20,
+      )
       .setScale(flushScale);
-    const gearIcon = this.add.image(3, -1, 'guiPictoSettings').setDisplaySize(34, 34);
+    const gearIcon = this.add
+      .image(3, -1, "guiPictoSettings")
+      .setDisplaySize(34, 34);
     settingsBtn.add([flushBg, gearIcon]);
 
-    const hit = this.add.zone(setX, setY, setW, setH).setInteractive({ useHandCursor: true }).setDepth(25);
-    hit.on('pointerdown', () => settingsBtn.setScale(0.95));
-    hit.on('pointerout', () => settingsBtn.setScale(1));
-    hit.on('pointerup', () => {
+    const hit = this.add
+      .zone(setX, setY, setW, setH)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(25);
+    hit.on("pointerdown", () => settingsBtn.setScale(0.95));
+    hit.on("pointerout", () => settingsBtn.setScale(1));
+    hit.on("pointerup", () => {
       settingsBtn.setScale(1);
-      audio.playSfx('click');
+      audio.playSfx("click");
       modal.showSettings(() => this.scene.restart());
     });
   }
@@ -249,39 +319,70 @@ export class MainMenuScene extends Phaser.Scene {
     const { audio, modal, storage } = this.ctx;
 
     // Left stack (3 tiles)
-    this.createSideTile(56, 200, 'guiPictoRefresh', 'SPIN', 0xf59e0b, () => {
-      audio.playSfx('click');
-      modal.showLuckySpin(() => this.refreshHud());
-    }, 0xffd54f);
+    this.createSideTile(
+      56,
+      200,
+      "guiPictoRefresh",
+      "SPIN",
+      0xf59e0b,
+      () => {
+        audio.playSfx("click");
+        modal.showLuckySpin(() => this.refreshHud());
+      },
+      0xffd54f,
+    );
     this.createSideTile(
       56,
       308,
-      'guiIconAd',
-      storage.snapshot.noAds ? 'VIP' : 'NO ADS',
+      "guiIconAd",
+      storage.snapshot.noAds ? "VIP" : "NO ADS",
       storage.snapshot.noAds ? 0x22c55e : 0xef4444,
       () => {
-        audio.playSfx('click');
-        modal.showCoinsShop(() => this.refreshHud(), 'coins');
+        audio.playSfx("click");
+        modal.showCoinsShop(() => this.refreshHud(), "coins");
       },
     );
-    this.createSideTile(56, 416, 'guiIconGift', 'DIÁRIO', 0x22c55e, () => {
-      audio.playSfx('click');
+    this.createSideTile(56, 416, "guiIconGift", "DIÁRIO", 0x22c55e, () => {
+      audio.playSfx("click");
       modal.showDailyBonus(() => this.refreshHud());
     });
 
     // Right stack (3 tiles)
-    this.createSideTile(width - 56, 200, 'guiIconBag', 'ITENS', 0xa855f7, () => {
-      audio.playSfx('click');
-      modal.showInventory(() => modal.showCoinsShop(() => this.refreshHud(), 'items'));
-    });
-    this.createSideTile(width - 56, 308, 'guiIconShop', 'LOJA', 0x38bdf8, () => {
-      audio.playSfx('click');
-      modal.showCoinsShop(() => this.refreshHud(), 'items');
-    });
-    this.createSideTile(width - 56, 416, 'guiIconTrophy', 'RANK', 0xfacc15, () => {
-      audio.playSfx('click');
-      modal.showRanking(MODES[this.selectedIndex].id);
-    });
+    this.createSideTile(
+      width - 56,
+      200,
+      "guiIconBag",
+      "ITENS",
+      0xa855f7,
+      () => {
+        audio.playSfx("click");
+        modal.showInventory(() =>
+          modal.showCoinsShop(() => this.refreshHud(), "items"),
+        );
+      },
+    );
+    this.createSideTile(
+      width - 56,
+      308,
+      "guiIconShop",
+      "LOJA",
+      0x38bdf8,
+      () => {
+        audio.playSfx("click");
+        modal.showCoinsShop(() => this.refreshHud(), "items");
+      },
+    );
+    this.createSideTile(
+      width - 56,
+      416,
+      "guiIconTrophy",
+      "RANK",
+      0xfacc15,
+      () => {
+        audio.playSfx("click");
+        modal.showRanking(MODES[this.selectedIndex].id);
+      },
+    );
   }
 
   private createSideTile(
@@ -294,24 +395,37 @@ export class MainMenuScene extends Phaser.Scene {
     iconTint?: number,
   ): void {
     const container = this.add.container(x, y).setDepth(20);
-    const bg = createCasualCard(this, 0, 0, 84, 90, 16, 0x0a1e47, borderColor, 0.9);
+    const bg = createCasualCard(
+      this,
+      0,
+      0,
+      84,
+      90,
+      16,
+      0x0a1e47,
+      borderColor,
+      0.9,
+    );
     const icon = this.add.image(0, -11, iconKey).setDisplaySize(42, 42);
     if (iconTint !== undefined) icon.setTint(iconTint);
     const txt = this.add
       .text(0, 28, label, {
         fontFamily: GUI_FONT,
-        fontSize: '14px',
-        color: '#ffffff',
-        stroke: '#061229',
+        fontSize: "14px",
+        color: "#ffffff",
+        stroke: "#061229",
         strokeThickness: 4,
       })
       .setOrigin(0.5);
     container.add([bg, icon, txt]);
 
-    const hit = this.add.zone(x, y, 86, 92).setInteractive({ useHandCursor: true }).setDepth(22);
-    hit.on('pointerdown', () => container.setScale(0.93));
-    hit.on('pointerout', () => container.setScale(1));
-    hit.on('pointerup', () => {
+    const hit = this.add
+      .zone(x, y, 86, 92)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(22);
+    hit.on("pointerdown", () => container.setScale(0.93));
+    hit.on("pointerout", () => container.setScale(1));
+    hit.on("pointerup", () => {
       container.setScale(1);
       onClick();
     });
@@ -323,14 +437,19 @@ export class MainMenuScene extends Phaser.Scene {
     const mode = MODES[this.selectedIndex];
     const { width, height } = this.scale;
 
-    this.bgImage.setTexture(mode.bgKey).setDisplaySize(width, height).setTint(mode.bgTint);
+    this.bgImage
+      .setTexture(mode.bgKey)
+      .setDisplaySize(width, height)
+      .setTint(mode.bgTint);
 
-    if (mode.id === 'GemsOut') {
+    if (mode.id === "GemsOut") {
       this.renderGemsOutTrailStage();
-      this.playLabelText.setText(`NÍVEL ${this.ctx.storage.getUnlockedLevel()}`);
+      this.playLabelText.setText(
+        `NÍVEL ${this.ctx.storage.getUnlockedLevel()}`,
+      );
     } else {
       this.renderPedestalStage(mode);
-      this.playLabelText.setText('JOGAR');
+      this.playLabelText.setText("JOGAR");
     }
   }
 
@@ -342,12 +461,18 @@ export class MainMenuScene extends Phaser.Scene {
     const best = this.ctx.storage.getBestScore(mode.id);
 
     // 1. Rotating sunbeams / energy rays centered on hero
-    const rays = this.add.image(cx, heroY, 'rays').setScale(1.45).setAlpha(0.26).setTint(mode.accentHex);
+    const rays = this.add
+      .image(cx, heroY, "rays")
+      .setScale(1.45)
+      .setAlpha(0.26)
+      .setTint(mode.accentHex);
     this.tweens.add({ targets: rays, angle: 360, duration: 22000, repeat: -1 });
     this.stageContainer.add(rays);
 
     // 2. Organic, varied floating particles (varied positions, sizes, angles, and speeds)
-    const organicParticles: Array<[number, number, number, number, number, number]> = [
+    const organicParticles: Array<
+      [number, number, number, number, number, number]
+    > = [
       // [x, y, size, angle, floatDelta, durationMs]
       [148, 435, 22, -24, 18, 1750],
       [562, 488, 34, 19, 26, 2300],
@@ -360,9 +485,17 @@ export class MainMenuScene extends Phaser.Scene {
     ];
     organicParticles.forEach(([px, py, size, angle, deltaY, dur], idx) => {
       const p =
-        mode.id === 'StarHunter'
-          ? this.add.image(px, py, 'guiIconStarOn').setDisplaySize(size, size).setAlpha(0.72).setAngle(angle)
-          : this.add.image(px, py, `block_${1 + (idx % 6)}`).setDisplaySize(size, size).setAlpha(0.58).setAngle(angle);
+        mode.id === "StarHunter"
+          ? this.add
+              .image(px, py, "guiIconStarOn")
+              .setDisplaySize(size, size)
+              .setAlpha(0.72)
+              .setAngle(angle)
+          : this.add
+              .image(px, py, `block_${1 + (idx % 6)}`)
+              .setDisplaySize(size, size)
+              .setAlpha(0.58)
+              .setAngle(angle);
       this.tweens.add({
         targets: p,
         y: py - deltaY,
@@ -371,7 +504,7 @@ export class MainMenuScene extends Phaser.Scene {
         duration: dur,
         yoyo: true,
         repeat: -1,
-        ease: 'Sine.easeInOut',
+        ease: "Sine.easeInOut",
       });
       this.stageContainer.add(p);
     });
@@ -401,7 +534,7 @@ export class MainMenuScene extends Phaser.Scene {
       duration: 1100,
       yoyo: true,
       repeat: -1,
-      ease: 'Sine.easeInOut',
+      ease: "Sine.easeInOut",
     });
     this.stageContainer.add(ring);
 
@@ -413,9 +546,9 @@ export class MainMenuScene extends Phaser.Scene {
       duration: 1500,
       yoyo: true,
       repeat: -1,
-      ease: 'Sine.easeInOut',
+      ease: "Sine.easeInOut",
     });
-    if (mode.id === 'TimeAttack') {
+    if (mode.id === "TimeAttack") {
       hero.setAngle(-8);
       this.tweens.add({
         targets: hero,
@@ -423,7 +556,7 @@ export class MainMenuScene extends Phaser.Scene {
         duration: 2100,
         yoyo: true,
         repeat: -1,
-        ease: 'Sine.easeInOut',
+        ease: "Sine.easeInOut",
       });
     } else {
       this.tweens.add({
@@ -433,7 +566,7 @@ export class MainMenuScene extends Phaser.Scene {
         duration: 1300,
         yoyo: true,
         repeat: -1,
-        ease: 'Sine.easeInOut',
+        ease: "Sine.easeInOut",
       });
     }
     this.stageContainer.add(hero);
@@ -442,21 +575,23 @@ export class MainMenuScene extends Phaser.Scene {
     const modeHeading = this.add
       .text(cx, 174, mode.title, {
         fontFamily: GUI_FONT,
-        fontSize: '48px',
-        color: '#ffd54f',
-        stroke: '#07142b',
+        fontSize: "48px",
+        color: "#ffd54f",
+        stroke: "#07142b",
         strokeThickness: 11,
       })
       .setOrigin(0.5);
 
     const bestPill = createHudPill(this, cx, 238, 244, 44, mode.accentHex);
-    const crown = this.add.image(cx - 92, 238, 'guiIconCrown').setDisplaySize(30, 30);
+    const crown = this.add
+      .image(cx - 92, 238, "guiIconCrown")
+      .setDisplaySize(30, 30);
     const bestTxt = this.add
       .text(cx + 12, 237, `RECORDE: ${best}`, {
         fontFamily: GUI_FONT,
-        fontSize: '21px',
-        color: '#ffffff',
-        stroke: '#071126',
+        fontSize: "21px",
+        color: "#ffffff",
+        stroke: "#071126",
         strokeThickness: 4,
       })
       .setOrigin(0.5);
@@ -465,9 +600,9 @@ export class MainMenuScene extends Phaser.Scene {
     const goalTxt = this.add
       .text(cx, 958, mode.goal, {
         fontFamily: GUI_FONT,
-        fontSize: '21px',
-        color: '#ffffff',
-        stroke: '#07142b',
+        fontSize: "21px",
+        color: "#ffffff",
+        stroke: "#07142b",
         strokeThickness: 6,
       })
       .setOrigin(0.5);
@@ -482,22 +617,33 @@ export class MainMenuScene extends Phaser.Scene {
     const unlocked = storage.getUnlockedLevel();
     const maxLevels = this.ctx.levels.getAllLevels().length;
     const totalChapters = Math.max(1, Math.ceil(maxLevels / 10));
-    this.mapChapterIndex = Math.max(0, Math.min(totalChapters - 1, this.mapChapterIndex));
+    this.mapChapterIndex = Math.max(
+      0,
+      Math.min(totalChapters - 1, this.mapChapterIndex),
+    );
 
     const biome = MAP_CHAPTERS[this.mapChapterIndex % MAP_CHAPTERS.length];
-    this.bgImage.setTexture(biome.bgKey).setDisplaySize(width, height).clearTint();
+    this.bgImage
+      .setTexture(biome.bgKey)
+      .setDisplaySize(width, height)
+      .clearTint();
 
     // Chapter Header pill (shows current chapter & biome name)
     const chapY = 148;
     const chapPill = createHudPill(this, width / 2, chapY, 330, 44, 0xffd54f);
     const chapTxt = this.add
-      .text(width / 2, chapY - 1, `CAP ${this.mapChapterIndex + 1} • ${biome.name}`, {
-        fontFamily: GUI_FONT,
-        fontSize: '20px',
-        color: '#ffd54f',
-        stroke: '#07142b',
-        strokeThickness: 5,
-      })
+      .text(
+        width / 2,
+        chapY - 1,
+        `CAP ${this.mapChapterIndex + 1} • ${biome.name}`,
+        {
+          fontFamily: GUI_FONT,
+          fontSize: "20px",
+          color: "#ffd54f",
+          stroke: "#07142b",
+          strokeThickness: 5,
+        },
+      )
       .setOrigin(0.5);
     this.stageContainer.add([chapPill, chapTxt]);
 
@@ -506,33 +652,45 @@ export class MainMenuScene extends Phaser.Scene {
     if (this.mapChapterIndex < totalChapters - 1) {
       const upY = 835;
       const upBtn = this.add.container(navX, upY);
-      const upBg = createCasualCard(this, 0, 0, 82, 76, 16, 0x0f3b8c, 0x38bdf8, 0.96);
+      const upBg = createCasualCard(
+        this,
+        0,
+        0,
+        82,
+        76,
+        16,
+        0x0f3b8c,
+        0x38bdf8,
+        0.96,
+      );
       const upArrow = this.add
-        .text(0, -10, '▲', {
+        .text(0, -10, "▲", {
           fontFamily: GUI_FONT,
-          fontSize: '28px',
-          color: '#ffd54f',
-          stroke: '#061229',
+          fontSize: "28px",
+          color: "#ffd54f",
+          stroke: "#061229",
           strokeThickness: 5,
         })
         .setOrigin(0.5);
       const upLbl = this.add
         .text(0, 21, `CAP ${this.mapChapterIndex + 2}`, {
           fontFamily: GUI_FONT,
-          fontSize: '13px',
-          color: '#ffffff',
-          stroke: '#061229',
+          fontSize: "13px",
+          color: "#ffffff",
+          stroke: "#061229",
           strokeThickness: 4,
         })
         .setOrigin(0.5);
       upBtn.add([upBg, upArrow, upLbl]);
 
-      const upHit = this.add.zone(navX, upY, 84, 78).setInteractive({ useHandCursor: true });
-      upHit.on('pointerdown', () => upBtn.setScale(0.92));
-      upHit.on('pointerout', () => upBtn.setScale(1));
-      upHit.on('pointerup', () => {
+      const upHit = this.add
+        .zone(navX, upY, 84, 78)
+        .setInteractive({ useHandCursor: true });
+      upHit.on("pointerdown", () => upBtn.setScale(0.92));
+      upHit.on("pointerout", () => upBtn.setScale(1));
+      upHit.on("pointerup", () => {
         upBtn.setScale(1);
-        audio.playSfx('click');
+        audio.playSfx("click");
         this.mapChapterIndex++;
         this.renderModeStage();
       });
@@ -542,33 +700,45 @@ export class MainMenuScene extends Phaser.Scene {
     if (this.mapChapterIndex > 0) {
       const downY = 925;
       const downBtn = this.add.container(navX, downY);
-      const downBg = createCasualCard(this, 0, 0, 82, 76, 16, 0x0f3b8c, 0x38bdf8, 0.96);
+      const downBg = createCasualCard(
+        this,
+        0,
+        0,
+        82,
+        76,
+        16,
+        0x0f3b8c,
+        0x38bdf8,
+        0.96,
+      );
       const downArrow = this.add
-        .text(0, -10, '▼', {
+        .text(0, -10, "▼", {
           fontFamily: GUI_FONT,
-          fontSize: '28px',
-          color: '#ffd54f',
-          stroke: '#061229',
+          fontSize: "28px",
+          color: "#ffd54f",
+          stroke: "#061229",
           strokeThickness: 5,
         })
         .setOrigin(0.5);
       const downLbl = this.add
         .text(0, 21, `CAP ${this.mapChapterIndex}`, {
           fontFamily: GUI_FONT,
-          fontSize: '13px',
-          color: '#ffffff',
-          stroke: '#061229',
+          fontSize: "13px",
+          color: "#ffffff",
+          stroke: "#061229",
           strokeThickness: 4,
         })
         .setOrigin(0.5);
       downBtn.add([downBg, downArrow, downLbl]);
 
-      const downHit = this.add.zone(navX, downY, 84, 78).setInteractive({ useHandCursor: true });
-      downHit.on('pointerdown', () => downBtn.setScale(0.92));
-      downHit.on('pointerout', () => downBtn.setScale(1));
-      downHit.on('pointerup', () => {
+      const downHit = this.add
+        .zone(navX, downY, 84, 78)
+        .setInteractive({ useHandCursor: true });
+      downHit.on("pointerdown", () => downBtn.setScale(0.92));
+      downHit.on("pointerout", () => downBtn.setScale(1));
+      downHit.on("pointerup", () => {
         downBtn.setScale(1);
-        audio.playSfx('click');
+        audio.playSfx("click");
         this.mapChapterIndex--;
         this.renderModeStage();
       });
@@ -588,9 +758,9 @@ export class MainMenuScene extends Phaser.Scene {
 
       const nodeContainer = this.add.container(x, y);
       nodeContainer.setName(`MapNode_${i + 1}`);
-      nodeContainer.setData('devLabel', `Nível ${lvl} (Pos ${i + 1})`);
-      nodeContainer.setData('mapPointIndex', i);
-      nodeContainer.setData('mapChapterKey', biome.bgKey);
+      nodeContainer.setData("devLabel", `Nível ${lvl} (Pos ${i + 1})`);
+      nodeContainer.setData("mapPointIndex", i);
+      nodeContainer.setData("mapChapterKey", biome.bgKey);
 
       const nodeG = this.add.graphics();
       nodeG.fillStyle(0x000000, 0.38);
@@ -606,9 +776,9 @@ export class MainMenuScene extends Phaser.Scene {
       const numTxt = this.add
         .text(0, -3, `${lvl}`, {
           fontFamily: GUI_FONT,
-          fontSize: '24px',
-          color: '#ffffff',
-          stroke: '#07142b',
+          fontSize: "24px",
+          color: "#ffffff",
+          stroke: "#07142b",
           strokeThickness: 6,
         })
         .setOrigin(0.5);
@@ -617,30 +787,34 @@ export class MainMenuScene extends Phaser.Scene {
       if (isDone) {
         for (const sx of [-20, 0, 20]) {
           nodeContainer.add(
-            this.add.image(sx, -28 - (sx === 0 ? 5 : 0), 'guiIconStarOn').setDisplaySize(19, 19),
+            this.add
+              .image(sx, -28 - (sx === 0 ? 5 : 0), "guiIconStarOn")
+              .setDisplaySize(19, 19),
           );
         }
       }
 
       if (isCurrent) {
-        const pin = this.add.image(0, -42, 'guiIconGem').setDisplaySize(38, 38);
+        const pin = this.add.image(0, -42, "guiIconGem").setDisplaySize(38, 38);
         this.tweens.add({
           targets: pin,
           y: -54,
           duration: 620,
           yoyo: true,
           repeat: -1,
-          ease: 'Sine.easeInOut',
+          ease: "Sine.easeInOut",
         });
         nodeContainer.add(pin);
       }
 
       if (isUnlocked) {
-        const hit = this.add.zone(0, 0, 84, 58).setInteractive({ useHandCursor: true });
-        hit.on('pointerup', () => {
-          audio.playSfx('click');
-          this.ctx.launchParams = { mode: 'GemsOut', levelNumber: lvl };
-          this.scene.start('Game');
+        const hit = this.add
+          .zone(0, 0, 84, 58)
+          .setInteractive({ useHandCursor: true });
+        hit.on("pointerup", () => {
+          audio.playSfx("click");
+          this.ctx.launchParams = { mode: "GemsOut", levelNumber: lvl };
+          this.scene.start("Game");
         });
         nodeContainer.add(hit);
       }
@@ -652,14 +826,14 @@ export class MainMenuScene extends Phaser.Scene {
   private createPlayButton(x: number, y: number): void {
     const { audio, storage } = this.ctx;
     const btn = this.add.container(x, y).setDepth(20);
-    const bg = createGuiButton9Slice(this, 0, 0, 340, 100, 'guiBtnGreen');
-    const icon = this.add.image(-98, -4, 'guiPictoPlay').setDisplaySize(38, 38);
+    const bg = createGuiButton9Slice(this, 0, 0, 340, 100, "guiBtnGreen");
+    const icon = this.add.image(-98, -4, "guiPictoPlay").setDisplaySize(38, 38);
     this.playLabelText = this.add
-      .text(16, -4, 'JOGAR', {
+      .text(16, -4, "JOGAR", {
         fontFamily: GUI_FONT,
-        fontSize: '38px',
-        color: '#ffffff',
-        stroke: '#0c3b16',
+        fontSize: "38px",
+        color: "#ffffff",
+        stroke: "#0c3b16",
         strokeThickness: 7,
       })
       .setOrigin(0.5);
@@ -673,19 +847,25 @@ export class MainMenuScene extends Phaser.Scene {
       duration: 950,
       yoyo: true,
       repeat: -1,
-      ease: 'Sine.easeInOut',
+      ease: "Sine.easeInOut",
     });
 
-    const hit = this.add.zone(x, y, 340, 100).setInteractive({ useHandCursor: true }).setDepth(22);
-    hit.on('pointerup', () => {
-      audio.playSfx('click');
+    const hit = this.add
+      .zone(x, y, 340, 100)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(22);
+    hit.on("pointerup", () => {
+      audio.playSfx("click");
       const selected = MODES[this.selectedIndex].id;
-      if (selected === 'GemsOut') {
-        this.ctx.launchParams = { mode: 'GemsOut', levelNumber: storage.getUnlockedLevel() };
+      if (selected === "GemsOut") {
+        this.ctx.launchParams = {
+          mode: "GemsOut",
+          levelNumber: storage.getUnlockedLevel(),
+        };
       } else {
         this.ctx.launchParams = { mode: selected, levelNumber: 1 };
       }
-      this.scene.start('Game');
+      this.scene.start("Game");
     });
   }
 
@@ -732,9 +912,9 @@ export class MainMenuScene extends Phaser.Scene {
         const idleLabel = this.add
           .text(cx, height - 20, m.title, {
             fontFamily: GUI_FONT,
-            fontSize: '16px',
-            color: '#b8d0ff',
-            stroke: '#040d21',
+            fontSize: "16px",
+            color: "#b8d0ff",
+            stroke: "#040d21",
             strokeThickness: 4,
           })
           .setOrigin(0.5);
@@ -742,21 +922,43 @@ export class MainMenuScene extends Phaser.Scene {
       } else {
         const tabG = this.add.graphics();
         tabG.fillStyle(0x040d21, 0.55);
-        tabG.fillRoundedRect(cursorX - 2, raisedTop - 2, w + 4, raisedH + 10, { tl: 22, tr: 22, bl: 0, br: 0 });
+        tabG.fillRoundedRect(cursorX - 2, raisedTop - 2, w + 4, raisedH + 10, {
+          tl: 22,
+          tr: 22,
+          bl: 0,
+          br: 0,
+        });
         tabG.fillStyle(0x1557c7, 1);
-        tabG.fillRoundedRect(cursorX, raisedTop, w, raisedH + 6, { tl: 20, tr: 20, bl: 0, br: 0 });
+        tabG.fillRoundedRect(cursorX, raisedTop, w, raisedH + 6, {
+          tl: 20,
+          tr: 20,
+          bl: 0,
+          br: 0,
+        });
         tabG.fillStyle(0x3b82f6, 0.55);
-        tabG.fillRoundedRect(cursorX + 4, raisedTop + 4, w - 8, 28, { tl: 16, tr: 16, bl: 6, br: 6 });
+        tabG.fillRoundedRect(cursorX + 4, raisedTop + 4, w - 8, 28, {
+          tl: 16,
+          tr: 16,
+          bl: 6,
+          br: 6,
+        });
         tabG.lineStyle(4, 0xffd54f, 1);
-        tabG.strokeRoundedRect(cursorX + 1, raisedTop + 1, w - 2, raisedH + 8, { tl: 20, tr: 20, bl: 0, br: 0 });
+        tabG.strokeRoundedRect(cursorX + 1, raisedTop + 1, w - 2, raisedH + 8, {
+          tl: 20,
+          tr: 20,
+          bl: 0,
+          br: 0,
+        });
 
-        const icon = this.add.image(cx, raisedTop + 48, m.icon).setDisplaySize(64, 64);
+        const icon = this.add
+          .image(cx, raisedTop + 48, m.icon)
+          .setDisplaySize(64, 64);
         const label = this.add
           .text(cx, height - 24, m.title, {
             fontFamily: GUI_FONT,
-            fontSize: '22px',
-            color: '#ffffff',
-            stroke: '#061229',
+            fontSize: "22px",
+            color: "#ffffff",
+            stroke: "#061229",
             strokeThickness: 6,
           })
           .setOrigin(0.5);
@@ -765,11 +967,16 @@ export class MainMenuScene extends Phaser.Scene {
       }
 
       const hit = this.add
-        .zone(cx, isSelected ? raisedTop + raisedH / 2 : barTop + barH / 2, w, isSelected ? raisedH : barH)
+        .zone(
+          cx,
+          isSelected ? raisedTop + raisedH / 2 : barTop + barH / 2,
+          w,
+          isSelected ? raisedH : barH,
+        )
         .setInteractive({ useHandCursor: true });
-      hit.on('pointerup', () => {
+      hit.on("pointerup", () => {
         if (idx === this.selectedIndex) return;
-        audio.playSfx('click');
+        audio.playSfx("click");
         this.selectedIndex = idx;
         this.renderModeStage();
         this.renderModeSelector();
@@ -781,7 +988,7 @@ export class MainMenuScene extends Phaser.Scene {
   }
 
   private refreshHud(): void {
-    this.coinsText.setText(this.ctx.storage.getCoins().toLocaleString('en-US'));
+    this.coinsText.setText(this.ctx.storage.getCoins().toLocaleString("en-US"));
     this.playerNameText.setText(this.ctx.storage.snapshot.playerName);
     this.renderModeStage();
   }
