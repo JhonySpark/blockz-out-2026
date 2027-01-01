@@ -55,6 +55,9 @@ export class GameScene extends Phaser.Scene {
   private lineHighlightRects: Phaser.GameObjects.Rectangle[] = [];
   private deckContainers: Array<Phaser.GameObjects.Container | null> = [null, null, null];
   private holdContainer: Phaser.GameObjects.Container | null = null;
+  private holdHighlightRect: Phaser.GameObjects.Graphics | null = null;
+  private isHoveringHold = false;
+  private pressedPowerId: PowerUpId | null = null;
   private dragContainer: Phaser.GameObjects.Container | null = null;
   private draggingSource: { type: 'deck'; slot: number } | { type: 'hold' } | null = null;
   private hoverOrigin: GridPos | null = null;
@@ -259,7 +262,7 @@ export class GameScene extends Phaser.Scene {
     pauseBtn.on('pointerout', () => pauseContainer.setScale(1));
     pauseBtn.on('pointerup', () => {
       pauseContainer.setScale(1);
-      if (this.session.phase !== 'Playing') return;
+      if (this.session.phase !== 'Playing' || this.draggingSource) return;
       audio.playSfx('click');
       this.session.pause();
       this.showPausePopup();
@@ -908,8 +911,17 @@ export class GameScene extends Phaser.Scene {
 
     // 4th Slot: Hold ("Segurar") aligned cleanly with the deck tray
     this.holdContainer?.destroy();
+    this.holdHighlightRect = null;
+    this.isHoveringHold = false;
     const hc = this.add.container(HOLD_X, DECK_Y);
     const holdBg = createCasualCard(this, 0, 0, 138, 168, 22, 0x0b214d, 0x38bdf8, 0.94);
+    const holdGlow = this.add.graphics();
+    holdGlow.fillStyle(0x22c55e, 0.2);
+    holdGlow.fillRoundedRect(-69, -84, 138, 168, 22);
+    holdGlow.lineStyle(5, 0x4ade80, 1);
+    holdGlow.strokeRoundedRect(-69, -84, 138, 168, 22);
+    holdGlow.setVisible(false);
+    this.holdHighlightRect = holdGlow;
     const holdTitle = this.add
       .text(0, -60, 'SEGURAR', {
         fontFamily: FONT,
@@ -919,7 +931,7 @@ export class GameScene extends Phaser.Scene {
         strokeThickness: 4,
       })
       .setOrigin(0.5);
-    hc.add([holdBg, holdTitle]);
+    hc.add([holdBg, holdGlow, holdTitle]);
 
     if (this.session.holdShape) {
       const held = this.session.holdShape;
@@ -999,7 +1011,7 @@ export class GameScene extends Phaser.Scene {
       if (p.id === 'bomb' || p.id === 'hammer') {
         const targetId = p.id;
         hit.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-          if (this.session.phase !== 'Playing' || this.powerAnimBusy) return;
+          if (this.session.phase !== 'Playing' || this.powerAnimBusy || this.draggingSource) return;
           audio.playSfx('click');
           if (count <= 0) {
             modal.showCoinsShop(() => this.rebuildPowerBar(), 'items');
@@ -1017,14 +1029,27 @@ export class GameScene extends Phaser.Scene {
           this.activatePowerUp(targetId, pointer);
         });
       } else {
+        const instantId = p.id;
+        hit.on('pointerdown', () => {
+          if (this.session.phase !== 'Playing' || this.powerAnimBusy || this.draggingSource) return;
+          this.pressedPowerId = instantId;
+          btn.setScale(0.93);
+        });
+        hit.on('pointerout', () => {
+          if (this.pressedPowerId === instantId) this.pressedPowerId = null;
+          btn.setScale(1);
+        });
         hit.on('pointerup', () => {
-          if (this.session.phase !== 'Playing' || this.powerAnimBusy) return;
+          btn.setScale(1);
+          const wasPressedHere = this.pressedPowerId === instantId;
+          this.pressedPowerId = null;
+          if (!wasPressedHere || this.session.phase !== 'Playing' || this.powerAnimBusy || this.draggingSource) return;
           audio.playSfx('click');
           if (count <= 0) {
             modal.showCoinsShop(() => this.rebuildPowerBar(), 'items');
             return;
           }
-          this.activatePowerUp(p.id);
+          this.activatePowerUp(instantId);
         });
       }
       this.powerBarContainer.add([btn, hit]);
@@ -1045,8 +1070,8 @@ export class GameScene extends Phaser.Scene {
         }
       }
       if (this.holdContainer && this.session.holdShape) {
-        // Rotate only the held shape visual inside holdContainer (index 2)
-        const heldVisual = this.holdContainer.list[2];
+        // Rotate only the held shape visual inside holdContainer (index 3 after holdBg, holdGlow, holdTitle)
+        const heldVisual = this.holdContainer.list.find(obj => obj instanceof Phaser.GameObjects.Container);
         if (heldVisual instanceof Phaser.GameObjects.Container) {
           targets.push({ container: heldVisual, x: HOLD_X, y: DECK_Y + 12 });
         }
@@ -1239,9 +1264,15 @@ export class GameScene extends Phaser.Scene {
     if (this.session.board.canPlaceShapeAt(shape, originRow, originCol)) {
       this.hoverOrigin = { row: originRow, col: originCol };
       this.showPlacementPreview(shape, originRow, originCol);
+      this.isHoveringHold = false;
     } else {
       this.hoverOrigin = null;
+      this.isHoveringHold =
+        this.draggingSource?.type === 'deck' &&
+        Math.abs(pointer.x - HOLD_X) <= 70 &&
+        Math.abs(pointer.y - DECK_Y) <= 84;
     }
+    this.holdHighlightRect?.setVisible(this.isHoveringHold);
   }
 
   private showPlacementPreview(shape: DeckShape, originRow: number, originCol: number): void {
@@ -1296,32 +1327,23 @@ export class GameScene extends Phaser.Scene {
     this.lineHighlightRects = [];
   }
 
-  private finishDragging(pointer: Phaser.Input.Pointer): void {
+  private finishDragging(_pointer: Phaser.Input.Pointer): void {
     const source = this.draggingSource;
     const origin = this.hoverOrigin;
+    const dropOnHold = this.isHoveringHold;
 
     this.dragContainer?.destroy();
     this.dragContainer = null;
     this.draggingSource = null;
     this.hoverOrigin = null;
+    this.isHoveringHold = false;
+    this.pressedPowerId = null;
+    this.holdHighlightRect?.setVisible(false);
     this.clearPreview();
 
     if (!source) return;
 
-    // Dropped onto Hold slot ("Segurar")?
-    if (
-      source.type === 'deck' &&
-      Math.abs(pointer.x - HOLD_X) <= 75 &&
-      Math.abs(pointer.y - DECK_Y) <= 85
-    ) {
-      if (this.session.holdFromDeck(source.slot)) {
-        this.ctx.audio.playSfx('click');
-        this.rebuildDeckAndHoldVisuals();
-        this.checkEndStatePopups();
-        return;
-      }
-    }
-
+    // 1. Board placement ALWAYS takes priority when a valid preview is active
     if (origin) {
       const result =
         source.type === 'deck'
@@ -1329,6 +1351,16 @@ export class GameScene extends Phaser.Scene {
           : this.session.placeFromHold(origin.row, origin.col);
       if (result.placed) {
         this.onShapePlaced(result);
+        return;
+      }
+    }
+
+    // 2. Only store in Hold ("Segurar") when NOT placing on the board and Hold is highlighted
+    if (source.type === 'deck' && dropOnHold) {
+      if (this.session.holdFromDeck(source.slot)) {
+        this.ctx.audio.playSfx('click');
+        this.rebuildDeckAndHoldVisuals();
+        this.checkEndStatePopups();
         return;
       }
     }
