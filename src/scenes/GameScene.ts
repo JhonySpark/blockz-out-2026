@@ -1726,10 +1726,18 @@ export class GameScene extends Phaser.Scene {
             shieldTxt.setText(`${xpResult.newLevel}`);
             xpText.setText(`${xpResult.newXp}/${xpResult.newXpNeeded}`);
             this.tweens.add({
-              targets: [shield, shieldTxt],
-              scaleX: 1.25,
-              scaleY: 1.25,
-              duration: 180,
+              targets: shield,
+              scaleX: shield.scaleX * 1.24,
+              scaleY: shield.scaleY * 1.24,
+              duration: 160,
+              yoyo: true,
+              ease: 'Back.easeOut',
+            });
+            this.tweens.add({
+              targets: shieldTxt,
+              scaleX: 1.24,
+              scaleY: 1.24,
+              duration: 160,
               yoyo: true,
               ease: 'Back.easeOut',
             });
@@ -1953,32 +1961,47 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * Full-screen LEVEL UP! celebration modal inspired by Reference Image 2:
-   * Glowing giant Level Shield + rotating rays + "LEVEL UP!" + REWARDS cards + Continue button.
+   * Smooth fade-in backdrop + dramatic shield slam with shockwave & sparkles +
+   * animated "LEVEL UP!" title + cascading REWARDS cards + Continue button.
    */
   private showLevelUpPopup(xpResult: XpGainResult, onContinue: () => void): void {
     const { audio } = this.ctx;
     audio.playSfx('spinBonus');
 
-    const overlay = this.add.container(0, 0).setDepth(160);
+    const overlay = this.add.container(0, 0).setDepth(160).setAlpha(0);
+    this.tweens.add({
+      targets: overlay,
+      alpha: 1,
+      duration: 220,
+      ease: 'Cubic.easeOut',
+    });
 
     // Two-tone royal navy backdrop matching Reference Image 2
     const topBg = this.add.rectangle(LOGICAL_W / 2, 410, LOGICAL_W, 820, 0x0c3470, 0.98).setInteractive();
     const bottomBg = this.add.rectangle(LOGICAL_W / 2, 1020, LOGICAL_W, 520, 0x071a3b, 0.99);
     const dividerLine = this.add.rectangle(LOGICAL_W / 2, 760, LOGICAL_W, 4, 0x1d4ed8, 0.55);
 
-    // Rotating cyan-blue light burst behind shield
+    // Rotating cyan-blue light burst blooming behind shield
     const rays = this.add
-      .image(LOGICAL_W / 2, 420, 'rays')
+      .image(LOGICAL_W / 2, 410, 'rays')
       .setDisplaySize(760, 760)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setTint(0x38bdf8)
-      .setAlpha(0.28);
+      .setAlpha(0);
+    const raysScaleX = rays.scaleX;
+    const raysScaleY = rays.scaleY;
+    rays.setScale(raysScaleX * 0.25, raysScaleY * 0.25);
+
     const glow = this.add
-      .image(LOGICAL_W / 2, 420, 'fxGlow')
+      .image(LOGICAL_W / 2, 410, 'fxGlow')
       .setDisplaySize(540, 540)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setTint(0x38bdf8)
-      .setAlpha(0.7);
+      .setAlpha(0);
+    const glowScaleX = glow.scaleX;
+    const glowScaleY = glow.scaleY;
+    glow.setScale(glowScaleX * 0.3, glowScaleY * 0.3);
+
     this.tweens.add({
       targets: rays,
       angle: 360,
@@ -1988,17 +2011,18 @@ export class GameScene extends Phaser.Scene {
     });
 
     const subtitle = this.add
-      .text(LOGICAL_W / 2, 195, 'Você alcançou o próximo nível!', {
+      .text(LOGICAL_W / 2, 172, 'Você alcançou o próximo nível!', {
         fontFamily: FONT,
         fontSize: '30px',
         color: '#ffffff',
         stroke: '#061530',
         strokeThickness: 6,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setAlpha(0);
 
-    // Giant Level Shield
-    const shieldGroup = this.add.container(LOGICAL_W / 2, 410).setScale(0.1);
+    // Giant Level Shield: slams smoothly from above with shockwave + gentle float
+    const shieldGroup = this.add.container(LOGICAL_W / 2, 330).setScale(1.75).setAlpha(0);
     const shieldImg = this.add.image(0, 0, 'guiIconLevelFrame').setDisplaySize(224, 242);
     const levelTxt = this.add
       .text(0, -10, `${xpResult.newLevel}`, {
@@ -2011,12 +2035,105 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5);
     shieldGroup.add([shieldImg, levelTxt]);
 
-    this.tweens.add({
-      targets: shieldGroup,
-      scaleX: 1,
-      scaleY: 1,
-      duration: 460,
-      ease: 'Back.easeOut',
+    // Shockwave ring + bright flash triggered on shield landing
+    const impactFlash = this.add
+      .image(LOGICAL_W / 2, 410, 'fxCircleGlow')
+      .setDisplaySize(160, 160)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0xe0f2fe)
+      .setAlpha(0);
+    const impactRing = this.add
+      .image(LOGICAL_W / 2, 410, 'vfxRing')
+      .setDisplaySize(140, 140)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0x7dd3fc)
+      .setAlpha(0);
+
+    this.time.delayedCall(90, () => {
+      if (!shieldGroup.active) return;
+      this.tweens.add({
+        targets: shieldGroup,
+        y: 410,
+        scaleX: 1,
+        scaleY: 1,
+        alpha: 1,
+        duration: 320,
+        ease: 'Cubic.easeOut',
+        onComplete: () => {
+          if (!shieldGroup.active) return;
+          this.cameras.main.shake(120, 0.005);
+
+          // Bloom rays & glow on landing
+          this.tweens.add({
+            targets: rays,
+            scaleX: raysScaleX,
+            scaleY: raysScaleY,
+            alpha: 0.28,
+            duration: 380,
+            ease: 'Cubic.easeOut',
+          });
+          this.tweens.add({
+            targets: glow,
+            scaleX: glowScaleX,
+            scaleY: glowScaleY,
+            alpha: 0.72,
+            duration: 340,
+            ease: 'Cubic.easeOut',
+          });
+
+          // Impact flash & shockwave ring
+          impactFlash.setAlpha(0.95);
+          this.tweens.add({
+            targets: impactFlash,
+            displayWidth: 520,
+            displayHeight: 520,
+            alpha: 0,
+            duration: 360,
+            ease: 'Cubic.easeOut',
+          });
+          impactRing.setAlpha(0.9);
+          this.tweens.add({
+            targets: impactRing,
+            displayWidth: 480,
+            displayHeight: 480,
+            alpha: 0,
+            duration: 420,
+            ease: 'Cubic.easeOut',
+          });
+
+          // Celebratory sparkle burst radiating from behind the shield
+          for (let i = 0; i < 12; i++) {
+            const ang = (Math.PI * 2 * i) / 12 + Phaser.Math.FloatBetween(-0.18, 0.18);
+            const dist = Phaser.Math.FloatBetween(150, 260);
+            const burstStar = this.add
+              .image(LOGICAL_W / 2, 410, i % 2 === 0 ? 'fxStarYellow' : 'vfxSparkDot')
+              .setDisplaySize(i % 2 === 0 ? 24 : 16, i % 2 === 0 ? 24 : 16)
+              .setBlendMode(Phaser.BlendModes.ADD)
+              .setTint(i % 3 === 0 ? 0xfde047 : 0x7dd3fc);
+            overlay.add(burstStar);
+            this.tweens.add({
+              targets: burstStar,
+              x: LOGICAL_W / 2 + Math.cos(ang) * dist,
+              y: 410 + Math.sin(ang) * dist,
+              angle: Phaser.Math.Between(-180, 180),
+              alpha: 0,
+              duration: Phaser.Math.Between(420, 620),
+              ease: 'Cubic.easeOut',
+              onComplete: () => burstStar.destroy(),
+            });
+          }
+
+          // Subtle living float after landing
+          this.tweens.add({
+            targets: shieldGroup,
+            y: 403,
+            duration: 1400,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut',
+          });
+        },
+      });
     });
 
     // 4 twinkling sparkles around the shield (Reference Image 2)
@@ -2032,16 +2149,22 @@ export class GameScene extends Phaser.Scene {
         .image(sp.x, sp.y, 'fxStarYellow')
         .setDisplaySize(sp.s, sp.s)
         .setTint(0xe0f2fe)
-        .setBlendMode(Phaser.BlendModes.ADD);
-      this.tweens.add({
-        targets: star,
-        alpha: { from: 0.35, to: 1 },
-        scaleX: { from: star.scaleX * 0.75, to: star.scaleX * 1.25 },
-        scaleY: { from: star.scaleY * 0.75, to: star.scaleY * 1.25 },
-        duration: 620 + i * 140,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0);
+      const baseSx = star.scaleX;
+      const baseSy = star.scaleY;
+      this.time.delayedCall(340 + i * 70, () => {
+        if (!star.active) return;
+        this.tweens.add({
+          targets: star,
+          alpha: { from: 0.35, to: 1 },
+          scaleX: { from: baseSx * 0.75, to: baseSx * 1.25 },
+          scaleY: { from: baseSy * 0.75, to: baseSy * 1.25 },
+          duration: 620 + i * 140,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
       });
       sparkles.push(star);
     });
@@ -2054,7 +2177,29 @@ export class GameScene extends Phaser.Scene {
         stroke: '#061530',
         strokeThickness: 12,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setScale(0.35)
+      .setAlpha(0);
+
+    // Pop in title & slide in subtitle cleanly
+    this.time.delayedCall(260, () => {
+      if (!heading.active) return;
+      this.tweens.add({
+        targets: heading,
+        scaleX: 1,
+        scaleY: 1,
+        alpha: 1,
+        duration: 340,
+        ease: 'Back.easeOut',
+      });
+      this.tweens.add({
+        targets: subtitle,
+        y: 195,
+        alpha: 1,
+        duration: 280,
+        ease: 'Cubic.easeOut',
+      });
+    });
 
     // Rewards Section Header ("── ◆ RECOMPENSAS ◆ ──")
     const rewY = 815;
@@ -2070,7 +2215,22 @@ export class GameScene extends Phaser.Scene {
     const leftLine = this.add.rectangle(LOGICAL_W / 2 - 165, rewY, 130, 3, 0x3b82f6, 0.65);
     const rightLine = this.add.rectangle(LOGICAL_W / 2 + 165, rewY, 130, 3, 0x3b82f6, 0.65);
 
-    overlay.add([topBg, bottomBg, dividerLine, rays, glow, subtitle, shieldGroup, ...sparkles, heading, rewLabel, leftLine, rightLine]);
+    overlay.add([
+      topBg,
+      bottomBg,
+      dividerLine,
+      rays,
+      glow,
+      impactRing,
+      impactFlash,
+      subtitle,
+      shieldGroup,
+      ...sparkles,
+      heading,
+      rewLabel,
+      leftLine,
+      rightLine,
+    ]);
 
     // Reward Cards (Reference Image 2 square dark-blue cards)
     const rewards: LevelUpRewardItem[] = xpResult.levelUpRewards;
