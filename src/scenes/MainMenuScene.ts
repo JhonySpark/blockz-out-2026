@@ -487,7 +487,7 @@ export class MainMenuScene extends Phaser.Scene {
     const biome = MAP_CHAPTERS[this.mapChapterIndex % MAP_CHAPTERS.length];
     this.bgImage.setTexture(biome.bgKey).setDisplaySize(width, height).clearTint();
 
-    // Chapter Header with Prev / Next arrows
+    // Chapter Header pill (shows current chapter & biome name)
     const chapY = 148;
     const chapPill = createHudPill(this, width / 2, chapY, 330, 44, 0xffd54f);
     const chapTxt = this.add
@@ -501,30 +501,78 @@ export class MainMenuScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.stageContainer.add([chapPill, chapTxt]);
 
-    if (this.mapChapterIndex > 0) {
-      const prevTxt = this.add
-        .text(width / 2 - 144, chapY - 1, '◀', { fontFamily: GUI_FONT, fontSize: '24px', color: '#ffffff', stroke: '#07142b', strokeThickness: 5 })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true });
-      prevTxt.on('pointerup', () => {
-        audio.playSfx('click');
-        this.mapChapterIndex--;
-        this.renderModeStage();
-      });
-      this.stageContainer.add(prevTxt);
-    }
-
+    // Dedicated vertical Map Navigation buttons (Up = next chapter above, Down = previous chapter below)
+    const navX = width - 56;
     if (this.mapChapterIndex < totalChapters - 1) {
-      const nextTxt = this.add
-        .text(width / 2 + 144, chapY - 1, '▶', { fontFamily: GUI_FONT, fontSize: '24px', color: '#ffffff', stroke: '#07142b', strokeThickness: 5 })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true });
-      nextTxt.on('pointerup', () => {
+      const upY = 835;
+      const upBtn = this.add.container(navX, upY);
+      const upBg = createCasualCard(this, 0, 0, 82, 76, 16, 0x0f3b8c, 0x38bdf8, 0.96);
+      const upArrow = this.add
+        .text(0, -10, '▲', {
+          fontFamily: GUI_FONT,
+          fontSize: '28px',
+          color: '#ffd54f',
+          stroke: '#061229',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5);
+      const upLbl = this.add
+        .text(0, 21, `CAP ${this.mapChapterIndex + 2}`, {
+          fontFamily: GUI_FONT,
+          fontSize: '13px',
+          color: '#ffffff',
+          stroke: '#061229',
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5);
+      upBtn.add([upBg, upArrow, upLbl]);
+
+      const upHit = this.add.zone(navX, upY, 84, 78).setInteractive({ useHandCursor: true });
+      upHit.on('pointerdown', () => upBtn.setScale(0.92));
+      upHit.on('pointerout', () => upBtn.setScale(1));
+      upHit.on('pointerup', () => {
+        upBtn.setScale(1);
         audio.playSfx('click');
         this.mapChapterIndex++;
         this.renderModeStage();
       });
-      this.stageContainer.add(nextTxt);
+      this.stageContainer.add([upBtn, upHit]);
+    }
+
+    if (this.mapChapterIndex > 0) {
+      const downY = 925;
+      const downBtn = this.add.container(navX, downY);
+      const downBg = createCasualCard(this, 0, 0, 82, 76, 16, 0x0f3b8c, 0x38bdf8, 0.96);
+      const downArrow = this.add
+        .text(0, -10, '▼', {
+          fontFamily: GUI_FONT,
+          fontSize: '28px',
+          color: '#ffd54f',
+          stroke: '#061229',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5);
+      const downLbl = this.add
+        .text(0, 21, `CAP ${this.mapChapterIndex}`, {
+          fontFamily: GUI_FONT,
+          fontSize: '13px',
+          color: '#ffffff',
+          stroke: '#061229',
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5);
+      downBtn.add([downBg, downArrow, downLbl]);
+
+      const downHit = this.add.zone(navX, downY, 84, 78).setInteractive({ useHandCursor: true });
+      downHit.on('pointerdown', () => downBtn.setScale(0.92));
+      downHit.on('pointerout', () => downBtn.setScale(1));
+      downHit.on('pointerup', () => {
+        downBtn.setScale(1);
+        audio.playSfx('click');
+        this.mapChapterIndex--;
+        this.renderModeStage();
+      });
+      this.stageContainer.add([downBtn, downHit]);
     }
 
     // 10 level stone nodes grouped in individual named Containers so DevLayoutEditor can move & save each node
