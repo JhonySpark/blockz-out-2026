@@ -108,6 +108,9 @@ export const SPRITE_URLS = {
   mapChapter4: new URL('../assets/maps/map_chapter_4.jpg', import.meta.url).href,
   mapChapter5: new URL('../assets/maps/map_chapter_5.jpg', import.meta.url).href,
   mapChapter6: new URL('../assets/maps/map_chapter_6.jpg', import.meta.url).href,
+  guiMedalGold: new URL('../assets/gui-pro/icon_medal_gold.png', import.meta.url).href,
+  guiMedalSilver: new URL('../assets/gui-pro/icon_medal_silver.png', import.meta.url).href,
+  guiMedalBronze: new URL('../assets/gui-pro/icon_medal_bronze.png', import.meta.url).href,
 } as const;
 
 export const AUDIO_URLS = {
