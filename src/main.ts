@@ -6,6 +6,7 @@ import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MainMenuScene } from './scenes/MainMenuScene';
 import { MapScene } from './scenes/MapScene';
+import { DevLayoutEditor } from './ui/DevLayoutEditor';
 
 const overlayRoot = document.getElementById('ui-overlay');
 const ctx = new AppContext(overlayRoot);
@@ -36,6 +37,12 @@ const game = new Phaser.Game({
 });
 
 ctx.onOpenEditor = () => ctx.editor.open();
+ctx.onSetCanvasInputEnabled = (enabled: boolean) => {
+  game.input.enabled = enabled;
+};
+if (import.meta.env.DEV && overlayRoot) {
+  new DevLayoutEditor(overlayRoot, game);
+}
 ctx.onSceneNavigate = (sceneKey: string, launchParams?: LaunchGameParams) => {
   if (launchParams) ctx.launchParams = launchParams;
   game.scene.scenes.forEach(s => {

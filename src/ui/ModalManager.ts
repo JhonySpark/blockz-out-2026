@@ -26,10 +26,30 @@ export class ModalManager {
   private readonly root: HTMLElement | null;
   private readonly ctx: AppContext;
   private activeBackdrop: HTMLElement | null = null;
+  private unlockTimer: number | null = null;
 
   constructor(root: HTMLElement | null, ctx: AppContext) {
     this.root = root;
     this.ctx = ctx;
+  }
+
+  private lockCanvasInput(): void {
+    if (this.unlockTimer !== null) {
+      window.clearTimeout(this.unlockTimer);
+      this.unlockTimer = null;
+    }
+    this.ctx.onSetCanvasInputEnabled?.(false);
+  }
+
+  private unlockCanvasInputDelayed(): void {
+    if (this.unlockTimer !== null) window.clearTimeout(this.unlockTimer);
+    // Wait past the current pointerup/click event cycle so closing a modal never triggers canvas clicks underneath
+    this.unlockTimer = window.setTimeout(() => {
+      this.unlockTimer = null;
+      if (!this.activeBackdrop) {
+        this.ctx.onSetCanvasInputEnabled?.(true);
+      }
+    }, 100);
   }
 
   public close(): void {
@@ -37,6 +57,7 @@ export class ModalManager {
       this.activeBackdrop.remove();
       this.activeBackdrop = null;
       this.ctx.audio.playSfx('bannerOut');
+      this.unlockCanvasInputDelayed();
     }
   }
 
@@ -48,6 +69,7 @@ export class ModalManager {
   ): void {
     if (!this.root) return;
     this.close();
+    this.lockCanvasInput();
     this.ctx.audio.playSfx('bannerIn');
 
     const backdrop = document.createElement('div');
@@ -633,6 +655,7 @@ export class ModalManager {
 
     if (!this.root) return;
     this.close();
+    this.lockCanvasInput();
     audio.playSfx('bannerIn');
 
     const backdrop = document.createElement('div');

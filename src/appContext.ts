@@ -32,6 +32,7 @@ export class AppContext {
   public launchParams: LaunchGameParams = { mode: 'Classic', levelNumber: 1 };
   public onOpenEditor?: () => void;
   public onSceneNavigate?: (sceneKey: string, params?: LaunchGameParams) => void;
+  public onSetCanvasInputEnabled?: (enabled: boolean) => void;
 
   constructor(overlayRoot: HTMLElement | null) {
     this.config = configData as GameConfig;

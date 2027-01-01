@@ -7,6 +7,7 @@ import {
   createHudPill,
   GUI_FONT,
 } from '../ui/guiHelpers';
+import { loadMapChapterPoints } from '../ui/devLayoutStorage';
 
 interface ModeMeta {
   id: CanonicalMode;
@@ -574,9 +575,10 @@ export class MainMenuScene extends Phaser.Scene {
       this.stageContainer.add(nextTxt);
     }
 
-    // 10 level stone nodes positioned directly along the illustrated S-path
+    // 10 level stone nodes grouped in individual named Containers so DevLayoutEditor can move & save each node
     const baseLevel = this.mapChapterIndex * 10 + 1;
-    biome.points.forEach(([x, y], i) => {
+    const activePoints = loadMapChapterPoints(biome.bgKey, biome.points);
+    activePoints.forEach(([x, y], i) => {
       const lvl = baseLevel + i;
       if (lvl > maxLevels) return;
 
@@ -584,22 +586,25 @@ export class MainMenuScene extends Phaser.Scene {
       const isDone = lvl < unlocked;
       const isUnlocked = lvl <= unlocked;
 
+      const nodeContainer = this.add.container(x, y);
+      nodeContainer.setName(`MapNode_${i + 1}`);
+      nodeContainer.setData('devLabel', `Nível ${lvl} (Pos ${i + 1})`);
+      nodeContainer.setData('mapPointIndex', i);
+      nodeContainer.setData('mapChapterKey', biome.bgKey);
+
       const nodeG = this.add.graphics();
-      // Drop shadow on path
       nodeG.fillStyle(0x000000, 0.38);
-      nodeG.fillEllipse(x, y + 11, 86, 54);
-      // Warm terracotta/gold rim (Reference Image 1 style)
+      nodeG.fillEllipse(0, 11, 86, 54);
       nodeG.fillStyle(isCurrent ? 0xf59e0b : isDone ? 0xd97706 : 0x7c4a2d, 1);
-      nodeG.fillEllipse(x, y + 5, 80, 50);
-      // Top colored button surface
+      nodeG.fillEllipse(0, 5, 80, 50);
       nodeG.fillStyle(isCurrent ? 0x22c55e : isDone ? 0x29a3ff : 0x8b98a8, 1);
-      nodeG.fillEllipse(x, y - 1, 68, 40);
+      nodeG.fillEllipse(0, -1, 68, 40);
       nodeG.lineStyle(2.5, isCurrent ? 0xffffff : 0x07142b, 0.92);
-      nodeG.strokeEllipse(x, y - 1, 68, 40);
-      this.stageContainer.add(nodeG);
+      nodeG.strokeEllipse(0, -1, 68, 40);
+      nodeContainer.add(nodeG);
 
       const numTxt = this.add
-        .text(x, y - 3, `${lvl}`, {
+        .text(0, -3, `${lvl}`, {
           fontFamily: GUI_FONT,
           fontSize: '24px',
           color: '#ffffff',
@@ -607,40 +612,40 @@ export class MainMenuScene extends Phaser.Scene {
           strokeThickness: 6,
         })
         .setOrigin(0.5);
-      this.stageContainer.add(numTxt);
+      nodeContainer.add(numTxt);
 
-      // 3 crisp HD stars above completed levels
       if (isDone) {
         for (const sx of [-20, 0, 20]) {
-          this.stageContainer.add(
-            this.add.image(x + sx, y - 28 - (sx === 0 ? 5 : 0), 'guiIconStarOn').setDisplaySize(19, 19),
+          nodeContainer.add(
+            this.add.image(sx, -28 - (sx === 0 ? 5 : 0), 'guiIconStarOn').setDisplaySize(19, 19),
           );
         }
       }
 
-      // Bouncing current-level gem pin above active node
       if (isCurrent) {
-        const pin = this.add.image(x, y - 42, 'guiIconGem').setDisplaySize(38, 38);
+        const pin = this.add.image(0, -42, 'guiIconGem').setDisplaySize(38, 38);
         this.tweens.add({
           targets: pin,
-          y: y - 54,
+          y: -54,
           duration: 620,
           yoyo: true,
           repeat: -1,
           ease: 'Sine.easeInOut',
         });
-        this.stageContainer.add(pin);
+        nodeContainer.add(pin);
       }
 
       if (isUnlocked) {
-        const hit = this.add.zone(x, y, 84, 58).setInteractive({ useHandCursor: true });
+        const hit = this.add.zone(0, 0, 84, 58).setInteractive({ useHandCursor: true });
         hit.on('pointerup', () => {
           audio.playSfx('click');
           this.ctx.launchParams = { mode: 'GemsOut', levelNumber: lvl };
           this.scene.start('Game');
         });
-        this.stageContainer.add(hit);
+        nodeContainer.add(hit);
       }
+
+      this.stageContainer.add(nodeContainer);
     });
   }
 
