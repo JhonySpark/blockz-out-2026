@@ -138,13 +138,15 @@ export class MainMenuScene extends Phaser.Scene {
     bar.lineStyle(2, 0x1d4ed8, 0.45);
     bar.lineBetween(0, barH, width, barH);
 
-    // LEFT: Level Shield + Player Name + GUI Pro Slider_Basic01
-    const levelNum = storage.getUnlockedLevel();
+    // LEFT: Player Level Shield + Player Name + Real XP Progress Bar
+    const playerLevel = storage.getPlayerLevel();
+    const playerXp = storage.getPlayerXp();
+    const xpNeeded = storage.getXpNeeded();
     const xpBarX = 62;
     const xpBarY = 70;
     const xpBarW = 200;
     const xpBarH = 28;
-    const xpRatio = Math.min(1, (((levelNum - 1) % 10) + 1) / 10);
+    const xpRatio = Math.max(0, Math.min(1, playerXp / Math.max(1, xpNeeded)));
 
     this.add
       .nineslice(
@@ -188,7 +190,7 @@ export class MainMenuScene extends Phaser.Scene {
       .setDisplaySize(54, 66)
       .setDepth(23);
     this.add
-      .text(44, 51, `${levelNum}`, {
+      .text(44, 51, `${playerLevel}`, {
         fontFamily: GUI_FONT,
         fontSize: "26px",
         color: "#ffffff",
@@ -210,7 +212,7 @@ export class MainMenuScene extends Phaser.Scene {
       .setDepth(23);
 
     this.add
-      .text(xpBarX + xpBarW / 2 + 6, xpBarY - 1, `NV ${levelNum}/120`, {
+      .text(xpBarX + xpBarW / 2 + 6, xpBarY - 1, `${playerXp}/${xpNeeded}`, {
         fontFamily: GUI_FONT,
         fontSize: "16px",
         color: "#ffffff",
@@ -785,13 +787,16 @@ export class MainMenuScene extends Phaser.Scene {
       nodeContainer.add(numTxt);
 
       if (isDone) {
-        for (const sx of [-20, 0, 20]) {
-          nodeContainer.add(
-            this.add
-              .image(sx, -28 - (sx === 0 ? 5 : 0), "guiIconStarOn")
-              .setDisplaySize(19, 19),
-          );
-        }
+        const earnedStars = storage.getLevelStars(lvl) || 1;
+        [-20, 0, 20].forEach((sx, sIdx) => {
+          const starImg = this.add
+            .image(sx, -28 - (sx === 0 ? 5 : 0), "guiIconStarOn")
+            .setDisplaySize(19, 19);
+          if (sIdx >= earnedStars) {
+            starImg.setTint(0x1e293b).setAlpha(0.75);
+          }
+          nodeContainer.add(starImg);
+        });
       }
 
       if (isCurrent) {

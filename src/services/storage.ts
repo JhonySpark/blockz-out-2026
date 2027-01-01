@@ -1,3 +1,9 @@
+import {
+  getRewardsForPlayerLevel,
+  getXpRequiredForLevel,
+  type LevelUpRewardItem,
+  type XpGainResult,
+} from '../game/progression';
 import type { ClassicSaveState, GameMode, LevelDef, LevelType, PowerUpId, ShapeDef } from '../game/types';
 
 export type LanguageCode = 'en' | 'es' | 'pt';
@@ -15,9 +21,12 @@ export interface PlayerSaveData {
   playerName: string;
   googleConnected: boolean;
   coins: number;
+  playerLevel: number;
+  playerXp: number;
   bestScore: number;
   bestScores: Record<CanonicalMode, number>;
   starsTotal: number;
+  levelStars: Record<string, number>;
   inventory: Record<PowerUpId, number>;
   unlockedLevel: number;
   completedLevelTypes: Record<string, LevelType>;
@@ -63,6 +72,8 @@ export class StorageService {
       playerName: 'Jogador',
       googleConnected: false,
       coins: startingCoins,
+      playerLevel: 1,
+      playerXp: 0,
       bestScore: 0,
       bestScores: {
         Classic: 0,
@@ -71,6 +82,7 @@ export class StorageService {
         StarHunter: 0,
       },
       starsTotal: 0,
+      levelStars: {},
       inventory: {
         rotate: 20,
         swap: 20,
@@ -126,6 +138,7 @@ export class StorageService {
         ...this.data,
         ...parsed,
         bestScores: { ...this.data.bestScores, ...(parsed.bestScores ?? {}) },
+        levelStars: { ...this.data.levelStars, ...(parsed.levelStars ?? {}) },
         inventory: { ...this.data.inventory, ...(parsed.inventory ?? {}) },
         dailyBonus: { ...this.data.dailyBonus, ...(parsed.dailyBonus ?? {}) },
       };
@@ -192,6 +205,87 @@ export class StorageService {
     if (count <= 0) return;
     this.data.starsTotal += count;
     this.save();
+  }
+
+  public getLevelStars(levelNum: number): number {
+    return this.data.levelStars[String(levelNum)] ?? 0;
+  }
+
+  /** Saves best star rating (1..3) for a Gems Out level and adds any newly earned stars to starsTotal. */
+  public recordLevelStars(levelNum: number, stars: number): number {
+    const clamped = Math.max(0, Math.min(3, Math.floor(stars)));
+    const prev = this.getLevelStars(levelNum);
+    if (clamped > prev) {
+      this.data.levelStars[String(levelNum)] = clamped;
+      this.data.starsTotal += clamped - prev;
+      this.save();
+    }
+    return this.data.levelStars[String(levelNum)] ?? prev;
+  }
+
+  public getPlayerLevel(): number {
+    return Math.max(1, this.data.playerLevel || 1);
+  }
+
+  public getPlayerXp(): number {
+    return Math.max(0, this.data.playerXp || 0);
+  }
+
+  public getXpNeeded(): number {
+    return getXpRequiredForLevel(this.getPlayerLevel());
+  }
+
+  /**
+   * Awards player XP, handles multi-level rollovers, automatically grants
+   * level-up rewards (coins + power-ups), and returns full transition details for UI animations.
+   */
+  public addXp(amount: number): XpGainResult {
+    const oldLevel = this.getPlayerLevel();
+    const oldXp = this.getPlayerXp();
+    const oldXpNeeded = getXpRequiredForLevel(oldLevel);
+
+    let level = oldLevel;
+    let xp = oldXp + Math.max(0, Math.floor(amount));
+    const levelsGained: number[] = [];
+    const mergedRewards: LevelUpRewardItem[] = [];
+
+    while (xp >= getXpRequiredForLevel(level)) {
+      xp -= getXpRequiredForLevel(level);
+      level += 1;
+      levelsGained.push(level);
+      const rewards = getRewardsForPlayerLevel(level);
+      for (const r of rewards) {
+        if (r.type === 'coins') {
+          this.data.coins += r.amount;
+        } else if (r.type === 'powerup' && r.powerUpId) {
+          this.data.inventory[r.powerUpId] = (this.data.inventory[r.powerUpId] ?? 0) + r.amount;
+        }
+        const existing = mergedRewards.find(
+          m => m.type === r.type && m.powerUpId === r.powerUpId,
+        );
+        if (existing) {
+          existing.amount += r.amount;
+        } else {
+          mergedRewards.push({ ...r });
+        }
+      }
+    }
+
+    this.data.playerLevel = level;
+    this.data.playerXp = xp;
+    this.save();
+
+    return {
+      oldLevel,
+      oldXp,
+      oldXpNeeded,
+      newLevel: level,
+      newXp: xp,
+      newXpNeeded: getXpRequiredForLevel(level),
+      leveledUp: levelsGained.length > 0,
+      levelsGained,
+      levelUpRewards: mergedRewards,
+    };
   }
 
   public getPowerUpCount(id: PowerUpId): number {

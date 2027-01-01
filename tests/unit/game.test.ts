@@ -3,6 +3,7 @@ import configData from '../../data/config.json';
 import levelsData from '../../data/levels.json';
 import shapesData from '../../data/shapes.json';
 import { Board } from '../../src/game/board';
+import { calculateGemsOutStars, calculateMatchRewards, getXpRequiredForLevel } from '../../src/game/progression';
 import { makeRng } from '../../src/game/rng';
 import { ScoreTracker } from '../../src/game/scoring';
 import { GameSession } from '../../src/game/session';
@@ -276,5 +277,56 @@ describe('Hold, Power-ups & New Modes', () => {
     expect(bombRes.cleared).toBe(1);
     expect(session.board.cells[3][3].itemId).toBe(2);
     expect(session.board.cells[3][4].itemId).toBe(-1);
+  });
+
+  it('awards 1-3 stars in Gems Out, grants coins/XP, and triggers Level Up rewards', () => {
+    // Efficient win without revive -> 3 stars
+    const r3 = calculateGemsOutStars({
+      moveCount: 7,
+      maxCombo: 2,
+      revived: false,
+      totalTargetAmount: 4,
+      isScoreLevel: false,
+    });
+    expect(r3.stars).toBe(3);
+
+    // Slow win with revive and no combo -> 1 star
+    const r1 = calculateGemsOutStars({
+      moveCount: 40,
+      maxCombo: 1,
+      revived: true,
+      totalTargetAmount: 4,
+      isScoreLevel: false,
+    });
+    expect(r1.stars).toBe(1);
+
+    const rewards = calculateMatchRewards({
+      mode: 'GemsOut',
+      won: true,
+      score: 120,
+      moveCount: 8,
+      maxCombo: 3,
+      revived: false,
+      totalTargetAmount: 4,
+      isScoreLevel: false,
+    });
+    expect(rewards.stars).toBe(3);
+    expect(rewards.coins).toBeGreaterThan(0);
+    expect(rewards.xp).toBeGreaterThan(0);
+
+    // Verify StorageService XP rollover and Level Up rewards
+    const storage = new StorageService(50);
+    const coinsBefore = storage.getCoins();
+    const xpNeeded1 = getXpRequiredForLevel(1);
+    const xpRes = storage.addXp(xpNeeded1 + 25);
+
+    expect(xpRes.leveledUp).toBe(true);
+    expect(xpRes.oldLevel).toBe(1);
+    expect(xpRes.newLevel).toBe(2);
+    expect(xpRes.newXp).toBe(25);
+    expect(xpRes.levelUpRewards.length).toBeGreaterThan(0);
+    expect(storage.getCoins()).toBeGreaterThan(coinsBefore);
+    expect(storage.recordLevelStars(1, 3)).toBe(3);
+    expect(storage.getLevelStars(1)).toBe(3);
   });
 });

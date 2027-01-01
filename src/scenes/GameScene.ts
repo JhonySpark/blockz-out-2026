@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import type { AppContext } from '../appContext';
+import { calculateMatchRewards, type LevelUpRewardItem, type XpGainResult } from '../game/progression';
 import { makeRng } from '../game/rng';
 import { GameSession } from '../game/session';
 import type { DeckShape, GridPos, PlacementResult, PowerUpId } from '../game/types';
@@ -1596,6 +1597,178 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private computeMatchProgression(won: boolean): {
+    stars: number;
+    coins: number;
+    xp: number;
+    xpResult: XpGainResult;
+  } {
+    const { storage } = this.ctx;
+    const targets = this.session.targetTracker.targets;
+    const isScoreLevel = targets.length === 1 && targets[0].type === 'score';
+    const totalTargetAmount = targets.reduce((acc, t) => acc + t.total, 0);
+
+    const rewards = calculateMatchRewards({
+      mode: this.session.mode,
+      won,
+      score: this.session.scoreTracker.score,
+      moveCount: this.session.moveCount,
+      maxCombo: this.session.maxCombo,
+      revived: this.session.revived,
+      totalTargetAmount,
+      isScoreLevel,
+    });
+
+    if (won && this.session.isGemsOutMode && rewards.stars > 0) {
+      storage.recordLevelStars(this.session.levelNumber, rewards.stars);
+    }
+    if (rewards.coins > 0) {
+      storage.addCoins(rewards.coins);
+    }
+    const xpResult = storage.addXp(rewards.xp);
+    return {
+      stars: rewards.stars,
+      coins: rewards.coins,
+      xp: rewards.xp,
+      xpResult,
+    };
+  }
+
+  /**
+   * Renders the Stage Clear / Game Over player XP bar with Level Shield on the left
+   * (matching Reference Image 1) and smoothly animates XP fill from old -> new.
+   */
+  private addAnimatedXpBar(
+    root: Phaser.GameObjects.Container,
+    centerX: number,
+    y: number,
+    xpResult: XpGainResult,
+    onFillDone?: () => void,
+  ): void {
+    const barW = 360;
+    const barH = 38;
+    const barLeft = centerX - barW / 2 + 24;
+
+    const track = this.add
+      .nineslice(barLeft, y, 'guiSlider01Bg', undefined, barW, barH, 11, 11, 11, 11)
+      .setOrigin(0, 0.5)
+      .setTint(0x132242);
+
+    const fillH = 30;
+    const fillScale = fillH / 48;
+    const maxFillW = barW - 8;
+    const startRatio = Math.max(0, Math.min(1, xpResult.oldXp / Math.max(1, xpResult.oldXpNeeded)));
+    const endRatio = xpResult.leveledUp
+      ? 1
+      : Math.max(0, Math.min(1, xpResult.newXp / Math.max(1, xpResult.newXpNeeded)));
+
+    const fill = this.add
+      .nineslice(
+        barLeft + 4,
+        y,
+        'guiSlider01FillBlue',
+        undefined,
+        Math.max(24, maxFillW * startRatio) / fillScale,
+        48,
+        14,
+        15,
+        23,
+        25,
+      )
+      .setOrigin(0, 0.5)
+      .setScale(fillScale);
+
+    const xpText = this.add
+      .text(barLeft + barW / 2 + 8, y - 1, `${xpResult.oldXp}/${xpResult.oldXpNeeded}`, {
+        fontFamily: FONT,
+        fontSize: '21px',
+        color: '#ffffff',
+        stroke: '#07142b',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5);
+
+    const shieldX = barLeft - 14;
+    const shield = this.add.image(shieldX, y - 2, 'guiIconLevelFrame').setDisplaySize(68, 74);
+    const shieldTxt = this.add
+      .text(shieldX, y - 4, `${xpResult.oldLevel}`, {
+        fontFamily: FONT,
+        fontSize: '30px',
+        color: '#ffffff',
+        stroke: '#061a38',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5);
+
+    root.add([track, fill, xpText, shield, shieldTxt]);
+
+    // Animate XP bar smoothly after a short delay
+    this.time.delayedCall(380, () => {
+      if (!fill.active) return;
+      const targetXp = xpResult.leveledUp ? xpResult.oldXpNeeded : xpResult.newXp;
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        duration: 680,
+        ease: 'Cubic.easeOut',
+        onUpdate: tw => {
+          if (!fill.active) return;
+          const t = tw.getValue() ?? 0;
+          const curRatio = Phaser.Math.Linear(startRatio, endRatio, t);
+          const curW = Math.max(24, maxFillW * curRatio);
+          fill.setSize(curW / fillScale, 48);
+          const curVal = Math.round(Phaser.Math.Linear(xpResult.oldXp, targetXp, t));
+          xpText.setText(`${curVal}/${xpResult.oldXpNeeded}`);
+        },
+        onComplete: () => {
+          if (!fill.active) return;
+          if (xpResult.leveledUp) {
+            shieldTxt.setText(`${xpResult.newLevel}`);
+            xpText.setText(`${xpResult.newXp}/${xpResult.newXpNeeded}`);
+            this.tweens.add({
+              targets: [shield, shieldTxt],
+              scaleX: 1.25,
+              scaleY: 1.25,
+              duration: 180,
+              yoyo: true,
+              ease: 'Back.easeOut',
+            });
+          }
+          if (onFillDone) {
+            this.time.delayedCall(260, onFillDone);
+          }
+        },
+      });
+    });
+  }
+
+  private addRewardPills(root: Phaser.GameObjects.Container, y: number, coins: number, xp: number): void {
+    const items: Array<{ icon: string; text: string; color: string }> = [];
+    if (coins > 0) items.push({ icon: 'guiIconGold', text: `+${coins} BZ`, color: '#ffd54f' });
+    if (xp > 0) items.push({ icon: 'guiIconStarOn', text: `+${xp} XP`, color: '#7dd3fc' });
+    if (items.length === 0) return;
+
+    const pillW = 195;
+    const gap = 20;
+    const startX = LOGICAL_W / 2 - ((items.length - 1) * (pillW + gap)) / 2;
+
+    items.forEach((it, idx) => {
+      const px = startX + idx * (pillW + gap);
+      const pill = createCasualCard(this, px, y, pillW, 56, 16, 0x0b224f, 0x38bdf8, 0.96);
+      const icon = this.add.image(px - 56, y, it.icon).setDisplaySize(34, 34);
+      const txt = this.add
+        .text(px + 14, y - 1, it.text, {
+          fontFamily: FONT,
+          fontSize: '24px',
+          color: it.color,
+          stroke: '#07142b',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5);
+      root.add([pill, icon, txt]);
+    });
+  }
+
   private showFailedPopup(): void {
     const { storage } = this.ctx;
     if (this.session.mode === 'Classic') {
@@ -1604,9 +1777,11 @@ export class GameScene extends Phaser.Scene {
     if (this.session.mode === 'StarHunter') {
       storage.addStars(this.session.getStarProgress().stars);
     }
-    const root = this.createPopupBase('GAME OVER', 460);
+    const prog = this.computeMatchProgression(false);
+
+    const root = this.createPopupBase('FIM DE PARTIDA', 560);
     const info = this.add
-      .text(LOGICAL_W / 2, 535, `PONTUAÇÃO: ${this.session.scoreTracker.score}`, {
+      .text(LOGICAL_W / 2, 465, `PONTUAÇÃO: ${this.session.scoreTracker.score}`, {
         fontFamily: FONT,
         fontSize: '36px',
         color: '#ffffff',
@@ -1614,44 +1789,352 @@ export class GameScene extends Phaser.Scene {
         strokeThickness: 6,
       })
       .setOrigin(0.5);
-    const tip = this.add
-      .text(LOGICAL_W / 2, 600, 'Tente montar combos limpando várias linhas!', {
-        fontFamily: FONT,
-        fontSize: '20px',
-        color: '#b8d0ff',
-      })
-      .setOrigin(0.5);
-    root.add([info, tip]);
+    root.add(info);
 
-    this.addPopupButton(root, LOGICAL_W / 2 - 125, 750, 220, 'guiBtnGray', 'SAIR', () => {
+    this.addRewardPills(root, 545, prog.coins, prog.xp);
+
+    let levelUpShown = false;
+    const triggerLevelUp = () => {
+      if (levelUpShown || !prog.xpResult.leveledUp) return;
+      levelUpShown = true;
+      this.showLevelUpPopup(prog.xpResult, () => {
+        // Stay on failed popup ready to replay or exit
+      });
+    };
+
+    this.addAnimatedXpBar(root, LOGICAL_W / 2, 640, prog.xpResult, triggerLevelUp);
+
+    this.addPopupButton(root, LOGICAL_W / 2 - 125, 770, 220, 'guiBtnGray', 'SAIR', () => {
       this.clearPopup();
-      this.scene.start(this.session.isGemsOutMode ? 'Map' : 'MainMenu');
+      this.scene.start(this.session.isGemsOutMode ? 'MainMenu' : 'MainMenu');
     });
-    this.addPopupButton(root, LOGICAL_W / 2 + 125, 750, 230, 'guiBtnGreen', 'JOGAR DE NOVO', () => {
+    this.addPopupButton(root, LOGICAL_W / 2 + 125, 770, 230, 'guiBtnGreen', 'JOGAR DE NOVO', () => {
       this.clearPopup();
       this.scene.restart();
     });
   }
 
+  /**
+   * Stage Clear modal inspired by Reference Image 1:
+   * Orange star ribbon + 3 animated arched stars + BZ/XP rewards + animated XP bar.
+   */
   private showWinPopup(): void {
     const { audio, levels } = this.ctx;
+    this.clearPopup();
     audio.playSfx('coins');
-    const root = this.createPopupBase('VITÓRIA!', 520);
 
-    const winIcon = this.add.image(LOGICAL_W / 2, 520, 'winIcon').setDisplaySize(120, 120);
-    root.add(winIcon);
+    const prog = this.computeMatchProgression(true);
 
+    const root = this.add.container(0, 0).setDepth(100);
+    this.popupContainer = root;
+
+    const dim = this.add.rectangle(LOGICAL_W / 2, 640, LOGICAL_W, 1280, 0x050a18, 0.86).setInteractive();
+    root.add(dim);
+
+    // Top Orange Ribbon with stars on both ends (Reference Image 1)
+    const ribbonY = 232;
+    const ribbonW = 540;
+    const ribbonH = 96;
+    const rScale = ribbonH / 160;
+    const ribbon = this.add
+      .nineslice(LOGICAL_W / 2, ribbonY, 'guiTitleRibbonOrange', undefined, ribbonW / rScale, 160, 100, 100, 0, 0)
+      .setScale(rScale);
+    const starLeft = this.add.image(LOGICAL_W / 2 - 206, ribbonY - 6, 'guiTitleRibbonStar').setDisplaySize(34, 34);
+    const starRight = this.add.image(LOGICAL_W / 2 + 206, ribbonY - 6, 'guiTitleRibbonStar').setDisplaySize(34, 34);
+    const title = this.add
+      .text(LOGICAL_W / 2, ribbonY - 7, 'FASE CONCLUÍDA!', {
+        fontFamily: FONT,
+        fontSize: '36px',
+        color: '#ffffff',
+        stroke: '#3b1500',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5);
+    root.add([ribbon, starLeft, starRight, title]);
+
+    // 3 Big Arched Stars (center larger & elevated)
+    const starLayout = [
+      { x: LOGICAL_W / 2 - 134, y: 404, size: 120, angle: -14 },
+      { x: LOGICAL_W / 2, y: 368, size: 156, angle: 0 },
+      { x: LOGICAL_W / 2 + 134, y: 404, size: 120, angle: 14 },
+    ];
+
+    starLayout.forEach((cfg, idx) => {
+      // Dark silhouette base for every star
+      const base = this.add
+        .image(cfg.x, cfg.y, 'guiIconStarOn')
+        .setDisplaySize(cfg.size, cfg.size)
+        .setAngle(cfg.angle)
+        .setTint(0x162447)
+        .setAlpha(0.75);
+      root.add(base);
+
+      if (idx < prog.stars) {
+        const glow = this.add
+          .image(cfg.x, cfg.y, 'fxCircleGlow')
+          .setDisplaySize(cfg.size * 1.45, cfg.size * 1.45)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setTint(0xffd54f)
+          .setAlpha(0);
+        const lit = this.add
+          .image(cfg.x, cfg.y, 'guiIconStarOn')
+          .setDisplaySize(cfg.size, cfg.size)
+          .setAngle(cfg.angle)
+          .setScale(0);
+        root.add([glow, lit]);
+
+        const targetScaleX = cfg.size / lit.width;
+        const targetScaleY = cfg.size / lit.height;
+        this.time.delayedCall(180 + idx * 210, () => {
+          if (!lit.active) return;
+          audio.playCombo(idx + 1);
+          this.tweens.add({
+            targets: lit,
+            scaleX: targetScaleX,
+            scaleY: targetScaleY,
+            duration: 340,
+            ease: 'Back.easeOut',
+          });
+          this.tweens.add({
+            targets: glow,
+            alpha: { from: 0.9, to: 0.28 },
+            duration: 420,
+            ease: 'Cubic.easeOut',
+          });
+        });
+      }
+    });
+
+    // Performance subtitle explaining star count
+    const perfText = this.add
+      .text(
+        LOGICAL_W / 2,
+        498,
+        `NÍVEL ${this.session.levelNumber}  •  JOGADAS: ${this.session.moveCount}  •  COMBO MÁX: x${Math.max(1, this.session.maxCombo)}`,
+        {
+          fontFamily: FONT,
+          fontSize: '19px',
+          color: '#cbd5e1',
+          stroke: '#07142b',
+          strokeThickness: 4,
+        },
+      )
+      .setOrigin(0.5);
+    root.add(perfText);
+
+    // Rewards earned in this match (+BZ & +XP)
+    this.addRewardPills(root, 566, prog.coins, prog.xp);
+
+    // Animated Player XP Bar (Reference Image 1)
+    let levelUpShown = false;
+    const triggerLevelUp = () => {
+      if (levelUpShown || !prog.xpResult.leveledUp) return;
+      levelUpShown = true;
+      this.showLevelUpPopup(prog.xpResult, () => {
+        // Returns cleanly to Stage Clear buttons after claiming Level Up
+      });
+    };
+    this.addAnimatedXpBar(root, LOGICAL_W / 2, 668, prog.xpResult, triggerLevelUp);
+
+    // Action Buttons
     const hasNext = this.session.levelNumber < levels.getAllLevels().length;
     if (hasNext) {
-      this.addPopupButton(root, LOGICAL_W / 2, 675, 360, 'guiBtnGreen', 'PRÓXIMO NÍVEL', () => {
+      this.addPopupButton(root, LOGICAL_W / 2, 815, 370, 'guiBtnGreen', 'PRÓXIMO NÍVEL', () => {
         this.clearPopup();
         this.ctx.launchParams = { mode: 'GemsOut', levelNumber: this.session.levelNumber + 1 };
         this.scene.restart();
       });
     }
-    this.addPopupButton(root, LOGICAL_W / 2, 770, 360, 'guiBtnBlue', 'MAPA', () => {
+    this.addPopupButton(root, LOGICAL_W / 2, 912, 370, 'guiBtnBlue', 'MAPA', () => {
       this.clearPopup();
-      this.scene.start('Map');
+      this.scene.start('MainMenu');
+    });
+  }
+
+  /**
+   * Full-screen LEVEL UP! celebration modal inspired by Reference Image 2:
+   * Glowing giant Level Shield + rotating rays + "LEVEL UP!" + REWARDS cards + Continue button.
+   */
+  private showLevelUpPopup(xpResult: XpGainResult, onContinue: () => void): void {
+    const { audio } = this.ctx;
+    audio.playSfx('spinBonus');
+
+    const overlay = this.add.container(0, 0).setDepth(160);
+
+    // Two-tone royal navy backdrop matching Reference Image 2
+    const topBg = this.add.rectangle(LOGICAL_W / 2, 410, LOGICAL_W, 820, 0x0c3470, 0.98).setInteractive();
+    const bottomBg = this.add.rectangle(LOGICAL_W / 2, 1020, LOGICAL_W, 520, 0x071a3b, 0.99);
+    const dividerLine = this.add.rectangle(LOGICAL_W / 2, 760, LOGICAL_W, 4, 0x1d4ed8, 0.55);
+
+    // Rotating cyan-blue light burst behind shield
+    const rays = this.add
+      .image(LOGICAL_W / 2, 420, 'rays')
+      .setDisplaySize(760, 760)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0x38bdf8)
+      .setAlpha(0.28);
+    const glow = this.add
+      .image(LOGICAL_W / 2, 420, 'fxGlow')
+      .setDisplaySize(540, 540)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0x38bdf8)
+      .setAlpha(0.7);
+    this.tweens.add({
+      targets: rays,
+      angle: 360,
+      duration: 18000,
+      repeat: -1,
+      ease: 'Linear',
+    });
+
+    const subtitle = this.add
+      .text(LOGICAL_W / 2, 195, 'Você alcançou o próximo nível!', {
+        fontFamily: FONT,
+        fontSize: '30px',
+        color: '#ffffff',
+        stroke: '#061530',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5);
+
+    // Giant Level Shield
+    const shieldGroup = this.add.container(LOGICAL_W / 2, 410).setScale(0.1);
+    const shieldImg = this.add.image(0, 0, 'guiIconLevelFrame').setDisplaySize(224, 242);
+    const levelTxt = this.add
+      .text(0, -10, `${xpResult.newLevel}`, {
+        fontFamily: FONT,
+        fontSize: '96px',
+        color: '#ffffff',
+        stroke: '#061a38',
+        strokeThickness: 12,
+      })
+      .setOrigin(0.5);
+    shieldGroup.add([shieldImg, levelTxt]);
+
+    this.tweens.add({
+      targets: shieldGroup,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 460,
+      ease: 'Back.easeOut',
+    });
+
+    // 4 twinkling sparkles around the shield (Reference Image 2)
+    const sparkles: Phaser.GameObjects.Image[] = [];
+    const sparkCoords = [
+      { x: LOGICAL_W / 2 - 150, y: 315, s: 22 },
+      { x: LOGICAL_W / 2 + 150, y: 375, s: 34 },
+      { x: LOGICAL_W / 2 - 140, y: 492, s: 34 },
+      { x: LOGICAL_W / 2 + 132, y: 505, s: 20 },
+    ];
+    sparkCoords.forEach((sp, i) => {
+      const star = this.add
+        .image(sp.x, sp.y, 'fxStarYellow')
+        .setDisplaySize(sp.s, sp.s)
+        .setTint(0xe0f2fe)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({
+        targets: star,
+        alpha: { from: 0.35, to: 1 },
+        scaleX: { from: star.scaleX * 0.75, to: star.scaleX * 1.25 },
+        scaleY: { from: star.scaleY * 0.75, to: star.scaleY * 1.25 },
+        duration: 620 + i * 140,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+      sparkles.push(star);
+    });
+
+    const heading = this.add
+      .text(LOGICAL_W / 2, 620, 'LEVEL UP!', {
+        fontFamily: FONT,
+        fontSize: '74px',
+        color: '#ffffff',
+        stroke: '#061530',
+        strokeThickness: 12,
+      })
+      .setOrigin(0.5);
+
+    // Rewards Section Header ("── ◆ RECOMPENSAS ◆ ──")
+    const rewY = 815;
+    const rewLabel = this.add
+      .text(LOGICAL_W / 2, rewY, 'RECOMPENSAS', {
+        fontFamily: FONT,
+        fontSize: '22px',
+        color: '#93c5fd',
+        stroke: '#061530',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5);
+    const leftLine = this.add.rectangle(LOGICAL_W / 2 - 165, rewY, 130, 3, 0x3b82f6, 0.65);
+    const rightLine = this.add.rectangle(LOGICAL_W / 2 + 165, rewY, 130, 3, 0x3b82f6, 0.65);
+
+    overlay.add([topBg, bottomBg, dividerLine, rays, glow, subtitle, shieldGroup, ...sparkles, heading, rewLabel, leftLine, rightLine]);
+
+    // Reward Cards (Reference Image 2 square dark-blue cards)
+    const rewards: LevelUpRewardItem[] = xpResult.levelUpRewards;
+    const cardW = 152;
+    const cardH = 160;
+    const gap = 22;
+    const startX = LOGICAL_W / 2 - ((rewards.length - 1) * (cardW + gap)) / 2;
+    const cardsY = 935;
+
+    const iconForReward = (r: LevelUpRewardItem): string => {
+      if (r.type === 'coins') return 'guiIconGold';
+      switch (r.powerUpId) {
+        case 'rotate':
+          return 'guiPictoRefresh';
+        case 'swap':
+          return 'guiIconEnergy';
+        case 'bomb':
+          return 'guiIconBomb';
+        default:
+          return 'guiIconHammer';
+      }
+    };
+
+    rewards.forEach((r, idx) => {
+      const cx = startX + idx * (cardW + gap);
+      const cardGroup = this.add.container(cx, cardsY).setScale(0);
+      const cardBg = createCasualCard(this, 0, 0, cardW, cardH, 20, 0x0e2a5e, 0x3b82f6, 0.98);
+      const icon = this.add.image(0, -24, iconForReward(r)).setDisplaySize(72, 72);
+      const amtTxt = this.add
+        .text(0, 38, r.type === 'coins' ? `${r.amount}` : `+${r.amount}`, {
+          fontFamily: FONT,
+          fontSize: '28px',
+          color: r.type === 'coins' ? '#ffd54f' : '#ffffff',
+          stroke: '#061530',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5);
+      const subTxt = this.add
+        .text(0, 62, r.label.toUpperCase(), {
+          fontFamily: FONT,
+          fontSize: '13px',
+          color: '#93c5fd',
+        })
+        .setOrigin(0.5);
+
+      cardGroup.add([cardBg, icon, amtTxt, subTxt]);
+      overlay.add(cardGroup);
+
+      this.time.delayedCall(260 + idx * 120, () => {
+        if (!cardGroup.active) return;
+        this.tweens.add({
+          targets: cardGroup,
+          scaleX: 1,
+          scaleY: 1,
+          duration: 320,
+          ease: 'Back.easeOut',
+        });
+      });
+    });
+
+    // Bright Green "CONTINUAR" button at bottom
+    this.addPopupButton(overlay, LOGICAL_W / 2, 1110, 340, 'guiBtnGreen', 'CONTINUAR', () => {
+      overlay.destroy();
+      onContinue();
     });
   }
 }

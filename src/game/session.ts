@@ -50,6 +50,8 @@ export class GameSession {
   public deck: [DeckShape | null, DeckShape | null, DeckShape | null] = [null, null, null];
   public holdShape: DeckShape | null = null;
   public moveCount = 0;
+  public maxCombo = 0;
+  public revived = false;
   public timeRemaining: number;
 
   constructor(opts: SessionOptions) {
@@ -214,6 +216,7 @@ export class GameSession {
     const clearedCells = linesCleared > 0 ? this.board.clearLines(rows, cols) : [];
 
     const { points, combo } = this.scoreTracker.recordPlacement(linesCleared);
+    if (combo > this.maxCombo) this.maxCombo = combo;
     const collectedBonuses = this.processClearedCells(clearedCells, points);
 
     if (this.mode === 'TimeAttack' && linesCleared > 0) {
@@ -373,6 +376,7 @@ export class GameSession {
 
   /** Revives the player from PreFailed (new fitting shapes + bonus time in TimeAttack). */
   public revive(): void {
+    this.revived = true;
     const ctx = this.getSpawnerContext();
     const slots: [DeckShape | null, DeckShape | null, DeckShape | null] = [null, null, null];
     for (let i = 0; i < 3; i++) {
