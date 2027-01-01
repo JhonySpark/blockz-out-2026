@@ -6,6 +6,7 @@ import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MainMenuScene } from './scenes/MainMenuScene';
 import { MapScene } from './scenes/MapScene';
+import { initPwaAndMobileViewport } from './services/pwa';
 import { DevLayoutEditor } from './ui/DevLayoutEditor';
 
 const overlayRoot = document.getElementById('ui-overlay');
@@ -18,14 +19,15 @@ function hasWebGL(): boolean {
 
 const game = new Phaser.Game({
   type: hasWebGL() ? Phaser.WEBGL : Phaser.CANVAS,
+  parent: 'game-shell',
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
   width: 720,
   height: 1280,
-  backgroundColor: '#101626',
+  backgroundColor: '#061b40',
   pixelArt: false,
   scale: {
     mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    autoCenter: Phaser.Scale.NO_CENTER,
   },
   scene: [
     new BootScene(ctx),
@@ -35,6 +37,8 @@ const game = new Phaser.Game({
   ],
   banner: false,
 });
+
+initPwaAndMobileViewport(game);
 
 ctx.onOpenEditor = () => ctx.editor.open();
 ctx.onSetCanvasInputEnabled = (enabled: boolean) => {

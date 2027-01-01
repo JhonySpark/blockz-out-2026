@@ -59,10 +59,9 @@ function devSaveLayoutPlugin(): Plugin {
 export default defineConfig(({ mode }) => ({
   // Relative paths, so the build works from any folder, itch.io included.
   base: './',
-  // Assets are imported in the code (new URL('../assets/x.png', import.meta.url)),
-  // so Vite hashes them and the single file inlines them. A public folder would
-  // not be inlined, so there is none.
-  publicDir: false,
+  // Copy PWA manifest, service worker, and icons from public/ on standard web builds;
+  // keep publicDir disabled in singlefile mode so everything stays self-contained.
+  publicDir: mode === 'single' ? false : 'public',
   plugins: mode === 'single' ? [viteSingleFile()] : [devSaveLayoutPlugin()],
   // The game's page only: other pages in the project (one-shots in prototypes/)
   // are not scanned for packages.
