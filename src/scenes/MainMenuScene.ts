@@ -29,6 +29,15 @@ const MODES: ModeMeta[] = [
     icon: 'guiIconHourglass',
   },
   {
+    id: 'GemsOut',
+    title: 'GEMS OUT',
+    goal: 'Avance pela trilha coletando gemas!',
+    bgKey: 'mapChapter1',
+    bgTint: 0xffffff,
+    accentHex: 0x22c55e,
+    icon: 'guiIconGem',
+  },
+  {
     id: 'StarHunter',
     title: 'STAR HUNTER',
     goal: 'Bata metas e colete estrelas!',
@@ -37,14 +46,62 @@ const MODES: ModeMeta[] = [
     accentHex: 0xfacc15,
     icon: 'guiIconStarOn',
   },
+];
+
+interface MapChapterMeta {
+  bgKey: string;
+  name: string;
+  points: Array<[number, number]>;
+}
+
+const MAP_CHAPTERS: MapChapterMeta[] = [
   {
-    id: 'GemsOut',
-    title: 'GEMS OUT',
-    goal: 'Avance pela trilha coletando gemas!',
-    bgKey: 'bg2',
-    bgTint: 0xd8f8ff,
-    accentHex: 0x22c55e,
-    icon: 'guiIconGem',
+    bgKey: 'mapChapter1',
+    name: 'PRADO VERDE',
+    points: [
+      [425, 955], [295, 900], [450, 835], [535, 765], [425, 690],
+      [255, 600], [345, 465], [485, 355], [345, 275], [285, 200],
+    ],
+  },
+  {
+    bgKey: 'mapChapter2',
+    name: 'ILHA TROPICAL',
+    points: [
+      [270, 945], [385, 880], [510, 805], [545, 718], [475, 638],
+      [370, 550], [235, 468], [205, 375], [345, 295], [435, 215],
+    ],
+  },
+  {
+    bgKey: 'mapChapter3',
+    name: 'OÁSIS DOURADO',
+    points: [
+      [430, 945], [475, 860], [365, 780], [215, 700], [170, 608],
+      [175, 515], [250, 425], [395, 345], [465, 265], [380, 200],
+    ],
+  },
+  {
+    bgKey: 'mapChapter4',
+    name: 'PICOS NEVADOS',
+    points: [
+      [265, 945], [365, 870], [505, 792], [490, 708], [370, 618],
+      [220, 535], [275, 445], [410, 365], [435, 285], [335, 210],
+    ],
+  },
+  {
+    bgKey: 'mapChapter5',
+    name: 'FLORESTA MÁGICA',
+    points: [
+      [435, 945], [515, 860], [460, 772], [315, 702], [220, 618],
+      [315, 520], [475, 435], [485, 345], [305, 270], [255, 200],
+    ],
+  },
+  {
+    bgKey: 'mapChapter6',
+    name: 'VALE DOS CRISTAIS',
+    points: [
+      [240, 945], [345, 870], [505, 795], [515, 708], [395, 615],
+      [235, 525], [270, 435], [440, 355], [430, 265], [290, 200],
+    ],
   },
 ];
 
@@ -58,7 +115,8 @@ const MODES: ModeMeta[] = [
  */
 export class MainMenuScene extends Phaser.Scene {
   private readonly ctx: AppContext;
-  private selectedIndex = 1; // Starts on Star Hunter (center), Time Attack (left), Gems Out (right)
+  private selectedIndex = 1; // Gems Out is centered and opens first!
+  private mapChapterIndex = 0;
   private coinsText!: Phaser.GameObjects.Text;
   private playerNameText!: Phaser.GameObjects.Text;
   private bgImage!: Phaser.GameObjects.Image;
@@ -77,6 +135,9 @@ export class MainMenuScene extends Phaser.Scene {
     const { storage, audio, modal, todayIso } = this.ctx;
 
     this.input.once('pointerup', () => audio.startMusic());
+
+    // Start on the chapter containing the player's current unlocked level
+    this.mapChapterIndex = Math.floor(Math.max(0, storage.getUnlockedLevel() - 1) / 10);
 
     // Dynamic full-screen background per mode
     this.bgImage = this.add.image(width / 2, height / 2, MODES[this.selectedIndex].bgKey).setDisplaySize(width, height);
@@ -461,54 +522,25 @@ export class MainMenuScene extends Phaser.Scene {
     this.stageContainer.add([modeHeading, bestPill, crown, bestTxt, goalTxt]);
   }
 
-  /** Interactive winding Level Map Trail right on the Home screen for Gems Out (Reference Image 1). */
+  /** Interactive illustrated Level Map Trail (10 levels per chapter across 6 illustrated biomes). */
   private renderGemsOutTrailStage(): void {
-    const { width } = this.scale;
+    const { width, height } = this.scale;
     const { storage, audio } = this.ctx;
     const unlocked = storage.getUnlockedLevel();
     const maxLevels = this.ctx.levels.getAllLevels().length;
+    const totalChapters = Math.max(1, Math.ceil(maxLevels / 10));
+    this.mapChapterIndex = Math.max(0, Math.min(totalChapters - 1, this.mapChapterIndex));
 
-    // Show 6 consecutive levels centered around current unlocked level
-    const startLvl = Math.max(1, Math.min(maxLevels - 5, unlocked - 2));
-    const nodes: Array<{ lvl: number; x: number; y: number }> = [
-      { lvl: startLvl, x: width / 2 - 110, y: 890 },
-      { lvl: startLvl + 1, x: width / 2 + 95, y: 770 },
-      { lvl: startLvl + 2, x: width / 2 - 105, y: 650 },
-      { lvl: startLvl + 3, x: width / 2 + 100, y: 530 },
-      { lvl: startLvl + 4, x: width / 2 - 90, y: 410 },
-      { lvl: startLvl + 5, x: width / 2 + 85, y: 290 },
-    ];
+    const biome = MAP_CHAPTERS[this.mapChapterIndex % MAP_CHAPTERS.length];
+    this.bgImage.setTexture(biome.bgKey).setDisplaySize(width, height).clearTint();
 
-    // Scenic winding trail path + soft islands/decorations
-    const pathG = this.add.graphics();
-    // Decorative translucent grass/river hills
-    pathG.fillStyle(0x0ea5e9, 0.22);
-    pathG.fillEllipse(120, 660, 260, 140);
-    pathG.fillEllipse(610, 440, 260, 140);
-
-    // Outer dark border of winding road
-    pathG.lineStyle(52, 0x0b2c66, 0.85);
-    pathG.beginPath();
-    pathG.moveTo(nodes[0].x, nodes[0].y + 80);
-    for (const n of nodes) pathG.lineTo(n.x, n.y);
-    pathG.lineTo(nodes[nodes.length - 1].x, nodes[nodes.length - 1].y - 80);
-    pathG.strokePath();
-
-    // Inner bright trail path
-    pathG.lineStyle(38, 0xfef3c7, 0.92);
-    pathG.beginPath();
-    pathG.moveTo(nodes[0].x, nodes[0].y + 80);
-    for (const n of nodes) pathG.lineTo(n.x, n.y);
-    pathG.lineTo(nodes[nodes.length - 1].x, nodes[nodes.length - 1].y - 80);
-    pathG.strokePath();
-    this.stageContainer.add(pathG);
-
-    // Chapter header + "VER MAPA" shortcut
-    const chapPill = createHudPill(this, width / 2, 162, 260, 44, 0x22c55e);
+    // Chapter Header with Prev / Next arrows
+    const chapY = 148;
+    const chapPill = createHudPill(this, width / 2, chapY, 330, 44, 0xffd54f);
     const chapTxt = this.add
-      .text(width / 2, 161, `GEMS OUT • MAPA`, {
+      .text(width / 2, chapY - 1, `CAP ${this.mapChapterIndex + 1} • ${biome.name}`, {
         fontFamily: GUI_FONT,
-        fontSize: '21px',
+        fontSize: '20px',
         color: '#ffd54f',
         stroke: '#07142b',
         strokeThickness: 5,
@@ -516,31 +548,60 @@ export class MainMenuScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.stageContainer.add([chapPill, chapTxt]);
 
-    // Render each level stone node on the trail
-    for (const n of nodes) {
-      if (n.lvl > maxLevels) continue;
-      const isCurrent = n.lvl === unlocked;
-      const isDone = n.lvl < unlocked;
-      const isUnlocked = n.lvl <= unlocked;
+    if (this.mapChapterIndex > 0) {
+      const prevTxt = this.add
+        .text(width / 2 - 144, chapY - 1, '◀', { fontFamily: GUI_FONT, fontSize: '24px', color: '#ffffff', stroke: '#07142b', strokeThickness: 5 })
+        .setOrigin(0.5)
+        .setInteractive({ useHandCursor: true });
+      prevTxt.on('pointerup', () => {
+        audio.playSfx('click');
+        this.mapChapterIndex--;
+        this.renderModeStage();
+      });
+      this.stageContainer.add(prevTxt);
+    }
+
+    if (this.mapChapterIndex < totalChapters - 1) {
+      const nextTxt = this.add
+        .text(width / 2 + 144, chapY - 1, '▶', { fontFamily: GUI_FONT, fontSize: '24px', color: '#ffffff', stroke: '#07142b', strokeThickness: 5 })
+        .setOrigin(0.5)
+        .setInteractive({ useHandCursor: true });
+      nextTxt.on('pointerup', () => {
+        audio.playSfx('click');
+        this.mapChapterIndex++;
+        this.renderModeStage();
+      });
+      this.stageContainer.add(nextTxt);
+    }
+
+    // 10 level stone nodes positioned directly along the illustrated S-path
+    const baseLevel = this.mapChapterIndex * 10 + 1;
+    biome.points.forEach(([x, y], i) => {
+      const lvl = baseLevel + i;
+      if (lvl > maxLevels) return;
+
+      const isCurrent = lvl === unlocked;
+      const isDone = lvl < unlocked;
+      const isUnlocked = lvl <= unlocked;
 
       const nodeG = this.add.graphics();
-      // Stone base shadow
-      nodeG.fillStyle(0x06142e, 0.5);
-      nodeG.fillEllipse(n.x, n.y + 12, 108, 72);
-      // Warm rim
-      nodeG.fillStyle(isCurrent ? 0xf59e0b : isDone ? 0x1e40af : 0x334155, 1);
-      nodeG.fillEllipse(n.x, n.y + 5, 100, 66);
-      // Top surface
-      nodeG.fillStyle(isCurrent ? 0x22c55e : isDone ? 0x38bdf8 : 0x64748b, 1);
-      nodeG.fillEllipse(n.x, n.y - 2, 86, 54);
-      nodeG.lineStyle(3, isCurrent ? 0xffffff : 0x07142b, 0.9);
-      nodeG.strokeEllipse(n.x, n.y - 2, 86, 54);
+      // Drop shadow on path
+      nodeG.fillStyle(0x000000, 0.38);
+      nodeG.fillEllipse(x, y + 11, 86, 54);
+      // Warm terracotta/gold rim (Reference Image 1 style)
+      nodeG.fillStyle(isCurrent ? 0xf59e0b : isDone ? 0xd97706 : 0x7c4a2d, 1);
+      nodeG.fillEllipse(x, y + 5, 80, 50);
+      // Top colored button surface
+      nodeG.fillStyle(isCurrent ? 0x22c55e : isDone ? 0x29a3ff : 0x8b98a8, 1);
+      nodeG.fillEllipse(x, y - 1, 68, 40);
+      nodeG.lineStyle(2.5, isCurrent ? 0xffffff : 0x07142b, 0.92);
+      nodeG.strokeEllipse(x, y - 1, 68, 40);
       this.stageContainer.add(nodeG);
 
       const numTxt = this.add
-        .text(n.x, n.y - 4, `${n.lvl}`, {
+        .text(x, y - 3, `${lvl}`, {
           fontFamily: GUI_FONT,
-          fontSize: '28px',
+          fontSize: '24px',
           color: '#ffffff',
           stroke: '#07142b',
           strokeThickness: 6,
@@ -548,22 +609,22 @@ export class MainMenuScene extends Phaser.Scene {
         .setOrigin(0.5);
       this.stageContainer.add(numTxt);
 
-      // Stars above completed nodes
+      // 3 crisp HD stars above completed levels
       if (isDone) {
-        for (const sx of [-24, 0, 24]) {
+        for (const sx of [-20, 0, 20]) {
           this.stageContainer.add(
-            this.add.image(n.x + sx, n.y - 36 - (sx === 0 ? 5 : 0), 'guiIconStarOn').setDisplaySize(22, 22),
+            this.add.image(x + sx, y - 28 - (sx === 0 ? 5 : 0), 'guiIconStarOn').setDisplaySize(19, 19),
           );
         }
       }
 
-      // Bouncing pin indicator above current active level
+      // Bouncing current-level gem pin above active node
       if (isCurrent) {
-        const pin = this.add.image(n.x, n.y - 54, 'guiIconGem').setDisplaySize(44, 44);
+        const pin = this.add.image(x, y - 42, 'guiIconGem').setDisplaySize(38, 38);
         this.tweens.add({
           targets: pin,
-          y: n.y - 68,
-          duration: 650,
+          y: y - 54,
+          duration: 620,
           yoyo: true,
           repeat: -1,
           ease: 'Sine.easeInOut',
@@ -572,36 +633,15 @@ export class MainMenuScene extends Phaser.Scene {
       }
 
       if (isUnlocked) {
-        const hit = this.add.zone(n.x, n.y, 100, 74).setInteractive({ useHandCursor: true });
+        const hit = this.add.zone(x, y, 84, 58).setInteractive({ useHandCursor: true });
         hit.on('pointerup', () => {
           audio.playSfx('click');
-          this.ctx.launchParams = { mode: 'GemsOut', levelNumber: n.lvl };
+          this.ctx.launchParams = { mode: 'GemsOut', levelNumber: lvl };
           this.scene.start('Game');
         });
         this.stageContainer.add(hit);
       }
-    }
-
-    // Small "120 FASES" button to open full MapScene grid if desired
-    const mapBtn = this.add.container(width - 96, 945);
-    mapBtn.add([
-      createGuiButton9Slice(this, 0, 0, 146, 52, 'guiBtnBlue'),
-      this.add
-        .text(0, -3, '120 FASES', {
-          fontFamily: GUI_FONT,
-          fontSize: '16px',
-          color: '#ffffff',
-          stroke: '#07142b',
-          strokeThickness: 4,
-        })
-        .setOrigin(0.5),
-    ]);
-    const mapHit = this.add.zone(width - 96, 945, 146, 52).setInteractive({ useHandCursor: true });
-    mapHit.on('pointerup', () => {
-      audio.playSfx('click');
-      this.scene.start('Map');
     });
-    this.stageContainer.add([mapBtn, mapHit]);
   }
 
   private createPlayButton(x: number, y: number): void {

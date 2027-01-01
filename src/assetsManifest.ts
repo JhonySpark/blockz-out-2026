@@ -102,6 +102,12 @@ export const SPRITE_URLS = {
   guiRouletteWheel: new URL('../assets/gui-pro/roulette_wheel.png', import.meta.url).href,
   guiTitleRibbonOrange: new URL('../assets/gui-pro/title_ribbon_orange.png', import.meta.url).href,
   guiTitleRibbonStar: new URL('../assets/gui-pro/title_ribbon_star.png', import.meta.url).href,
+  mapChapter1: new URL('../assets/maps/map_chapter_1.jpg', import.meta.url).href,
+  mapChapter2: new URL('../assets/maps/map_chapter_2.jpg', import.meta.url).href,
+  mapChapter3: new URL('../assets/maps/map_chapter_3.jpg', import.meta.url).href,
+  mapChapter4: new URL('../assets/maps/map_chapter_4.jpg', import.meta.url).href,
+  mapChapter5: new URL('../assets/maps/map_chapter_5.jpg', import.meta.url).href,
+  mapChapter6: new URL('../assets/maps/map_chapter_6.jpg', import.meta.url).href,
 } as const;
 
 export const AUDIO_URLS = {
