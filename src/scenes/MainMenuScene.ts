@@ -1,6 +1,10 @@
 import * as Phaser from "phaser";
 import mapChaptersData from "../../data/map-chapters.json";
 import type { AppContext } from "../appContext";
+import {
+  onInstallPromptAvailable,
+  shouldAutoPromptInstall,
+} from "../services/pwa";
 import type { CanonicalMode } from "../services/storage";
 import {
   createCasualCard,
@@ -120,14 +124,32 @@ export class MainMenuScene extends Phaser.Scene {
     this.renderModeStage();
     this.renderModeSelector();
 
+    const tryShowPwaPrompt = () => {
+      if (this.registry.get("pwaPromptShown")) return;
+      if (modal.hasOpenModal()) return;
+      if (!shouldAutoPromptInstall()) return;
+      this.registry.set("pwaPromptShown", true);
+      modal.showInstallPwaPrompt();
+    };
+
+    const unsubPwa = onInstallPromptAvailable(() => {
+      this.time.delayedCall(500, tryShowPwaPrompt);
+    });
+    this.events.once("shutdown", () => unsubPwa());
+
     if (
       storage.canClaimDailyBonus(todayIso) &&
       !this.registry.get("dailyShown")
     ) {
       this.registry.set("dailyShown", true);
       this.time.delayedCall(400, () =>
-        modal.showDailyBonus(() => this.refreshHud()),
+        modal.showDailyBonus(() => {
+          this.refreshHud();
+          this.time.delayedCall(500, tryShowPwaPrompt);
+        }),
       );
+    } else {
+      this.time.delayedCall(900, tryShowPwaPrompt);
     }
   }
 

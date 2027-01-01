@@ -6,10 +6,21 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
+const installListeners = new Set<() => void>();
+const PWA_DISMISS_KEY = 'blockz_out_pwa_dismissed_at';
+const PWA_DISMISS_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
 
 export function isMobileDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
+export function isIosDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return (
+    /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
 }
 
 export function isStandalonePwa(): boolean {
@@ -20,6 +31,36 @@ export function isStandalonePwa(): boolean {
 
 export function canInstallPwa(): boolean {
   return deferredInstallPrompt !== null;
+}
+
+export function markInstallPromptDismissed(): void {
+  try {
+    localStorage.setItem(PWA_DISMISS_KEY, String(Date.now()));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function shouldAutoPromptInstall(): boolean {
+  if (!isMobileDevice() || isStandalonePwa()) return false;
+  if (!canInstallPwa() && !isIosDevice()) return false;
+  try {
+    const raw = localStorage.getItem(PWA_DISMISS_KEY);
+    if (raw) {
+      const elapsed = Date.now() - Number(raw);
+      if (Number.isFinite(elapsed) && elapsed < PWA_DISMISS_COOLDOWN_MS) return false;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return true;
+}
+
+export function onInstallPromptAvailable(cb: () => void): () => void {
+  installListeners.add(cb);
+  return () => {
+    installListeners.delete(cb);
+  };
 }
 
 export async function promptInstallPwa(): Promise<boolean> {
@@ -91,6 +132,7 @@ export function initPwaAndMobileViewport(game: Phaser.Game): void {
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     deferredInstallPrompt = event as BeforeInstallPromptEvent;
+    installListeners.forEach(cb => cb());
   });
 
   // 3. Keep canvas tightly fitted inside visible mobile viewport (handles URL bar show/hide)

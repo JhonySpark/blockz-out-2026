@@ -1,6 +1,13 @@
 import type { AppContext } from '../appContext';
 import { SPRITE_URLS } from '../assetsManifest';
 import type { PowerUpId } from '../game/types';
+import {
+  canInstallPwa,
+  isIosDevice,
+  isStandalonePwa,
+  markInstallPromptDismissed,
+  promptInstallPwa,
+} from '../services/pwa';
 import type { CanonicalMode, LanguageCode } from '../services/storage';
 
 const APP_VERSION = 'v2.0.0';
@@ -50,6 +57,10 @@ export class ModalManager {
         this.ctx.onSetCanvasInputEnabled?.(true);
       }
     }, 100);
+  }
+
+  public hasOpenModal(): boolean {
+    return this.activeBackdrop !== null;
   }
 
   public close(): void {
@@ -855,10 +866,16 @@ export class ModalManager {
         ${snap.googleConnected ? `Google Conectado (${snap.playerName})` : 'Conectar com Google'}
       </button>
 
-      <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
         <button id="btn-rate" class="gui-modal-btn" style="flex:1;padding:10px;border-radius:12px;background:#f59e0b;color:#2b1900;font-size:14px;cursor:pointer;">Avaliar na Play Store</button>
         <button id="btn-open-editor" class="gui-modal-btn" style="flex:1;padding:10px;border-radius:12px;background:#7c3aed;color:#fff;font-size:14px;cursor:pointer;">Level Editor</button>
       </div>
+
+      ${
+        !isStandalonePwa() && (canInstallPwa() || isIosDevice())
+          ? `<button id="btn-install-pwa" class="gui-modal-btn" style="width:100%;padding:11px;border-radius:12px;margin-bottom:10px;background:linear-gradient(180deg,#4ade80,#16a34a);color:#fff;font-size:15px;cursor:pointer;">Instalar App (Tela Cheia)</button>`
+          : ''
+      }
 
       <div id="settings-msg" style="text-align:center;font-size:13px;color:#4cd964;min-height:18px;"></div>
       <div style="text-align:center;font-size:12px;color:#94a3b8;margin-top:4px;">Versão ${APP_VERSION}</div>
@@ -899,6 +916,80 @@ export class ModalManager {
       el.querySelector('#btn-open-editor')?.addEventListener('click', () => {
         this.close();
         this.ctx.onOpenEditor?.();
+      });
+
+      el.querySelector('#btn-install-pwa')?.addEventListener('click', () => {
+        this.showInstallPwaPrompt();
+      });
+    });
+  }
+
+  /**
+   * Mobile PWA Install Modal matching the GUI Pro UI Kit:
+   * - Android/Chrome: 1-tap native install via `beforeinstallprompt`
+   * - iOS Safari: clear 2-step "Add to Home Screen" guide
+   */
+  public showInstallPwaPrompt(onDone?: () => void): void {
+    const canNativeInstall = canInstallPwa();
+    const ios = isIosDevice() && !canNativeInstall;
+
+    const iosStepsHtml = `
+      <div style="background:rgba(4,16,42,0.7);border:2px solid #2563eb;border-radius:14px;padding:12px 14px;margin-bottom:14px;text-align:left;font-size:14px;line-height:1.45;color:#dbeafe;">
+        <div style="margin-bottom:8px;display:flex;align-items:center;gap:8px;">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#3b82f6;color:#fff;font-size:13px;flex-shrink:0;">1</span>
+          <span>Toque em <strong style="color:#ffd54f;">Compartilhar</strong> na barra inferior do Safari.</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#3b82f6;color:#fff;font-size:13px;flex-shrink:0;">2</span>
+          <span>Escolha <strong style="color:#ffd54f;">"Adicionar à Tela de Início"</strong> e abra pelo ícone!</span>
+        </div>
+      </div>
+    `;
+
+    const body = `
+      <div style="text-align:center;">
+        <div style="width:86px;height:86px;margin:2px auto 12px;border-radius:22px;background:linear-gradient(180deg,#1d4ed8,#0b2563);border:3px solid #60a5fa;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(0,0,0,0.45);">
+          <img src="${SPRITE_URLS.guiIconGem}" style="width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.45));" />
+        </div>
+
+        <div style="font-size:21px;color:#ffd54f;margin-bottom:6px;text-shadow:0 2px 0 #051129;">
+          Jogue em Tela Cheia!
+        </div>
+        <div style="font-size:14px;color:#cbd5e1;line-height:1.4;margin-bottom:14px;">
+          Instale o <strong style="color:#fff;">Blockz Out</strong> no seu celular para abrir direto da tela inicial, sem barras do navegador.
+        </div>
+
+        ${ios ? iosStepsHtml : ''}
+
+        <div style="display:flex;gap:10px;">
+          <button id="pwa-dismiss" class="gui-modal-btn" style="flex:1;padding:12px 10px;border-radius:14px;background:linear-gradient(180deg,#64748b,#475569);color:#fff;font-size:16px;cursor:pointer;">
+            AGORA NÃO
+          </button>
+          <button id="pwa-install" class="gui-modal-btn" style="flex:1.4;padding:12px 10px;border-radius:14px;background:linear-gradient(180deg,#4ade80,#16a34a);color:#fff;font-size:17px;cursor:pointer;text-shadow:0 2px 0 #0f4c24;">
+            ${canNativeInstall ? 'INSTALAR' : 'ENTENDI'}
+          </button>
+        </div>
+      </div>
+    `;
+
+    this.openCard('INSTALAR APP', body, { widthPx: 410 }, el => {
+      el.querySelector('#pwa-dismiss')?.addEventListener('click', () => {
+        this.ctx.audio.playSfx('click');
+        markInstallPromptDismissed();
+        this.close();
+        onDone?.();
+      });
+
+      el.querySelector('#pwa-install')?.addEventListener('click', async () => {
+        this.ctx.audio.playSfx('click');
+        if (canNativeInstall) {
+          const accepted = await promptInstallPwa();
+          if (!accepted) markInstallPromptDismissed();
+        } else {
+          markInstallPromptDismissed();
+        }
+        this.close();
+        onDone?.();
       });
     });
   }
