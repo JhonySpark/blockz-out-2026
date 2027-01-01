@@ -374,6 +374,7 @@ export class DevLayoutEditor {
             body: JSON.stringify({ bgKey: chapterKey, points: pts }),
           });
           if (res.ok) {
+            resetMapChapterPoints(chapterKey);
             if (statusEl) statusEl.textContent = '✓ Salvo no código (data/map-chapters.json)!';
             return;
           }
