@@ -302,27 +302,27 @@ export class GameSession {
   }
 
   /** Power-up: Giga-Bomb clears a 3x3 area around (row, col). */
-  public useBombAt(row: number, col: number): { cleared: number; points: number } {
-    if (this.phase !== 'Playing') return { cleared: 0, points: 0 };
+  public useBombAt(row: number, col: number): { cleared: number; points: number; clearedCells: CellState[] } {
+    if (this.phase !== 'Playing') return { cleared: 0, points: 0, clearedCells: [] };
     const clearedCells = this.board.clearArea(row, col, 1);
-    if (clearedCells.length === 0) return { cleared: 0, points: 0 };
+    if (clearedCells.length === 0) return { cleared: 0, points: 0, clearedCells: [] };
     const points = clearedCells.length * 2;
     this.scoreTracker.score += points;
     this.processClearedCells(clearedCells, points);
     this.evaluateEndConditions();
-    return { cleared: clearedCells.length, points };
+    return { cleared: clearedCells.length, points, clearedCells };
   }
 
   /** Power-up: Hammer clears a single occupied cell at (row, col). */
-  public useHammerAt(row: number, col: number): { cleared: number; points: number } {
-    if (this.phase !== 'Playing') return { cleared: 0, points: 0 };
+  public useHammerAt(row: number, col: number): { cleared: number; points: number; clearedCells: CellState[] } {
+    if (this.phase !== 'Playing') return { cleared: 0, points: 0, clearedCells: [] };
     const snap = this.board.clearSingleCell(row, col);
-    if (!snap) return { cleared: 0, points: 0 };
+    if (!snap) return { cleared: 0, points: 0, clearedCells: [] };
     const points = 5;
     this.scoreTracker.score += points;
     this.processClearedCells([snap], points);
     this.evaluateEndConditions();
-    return { cleared: 1, points };
+    return { cleared: 1, points, clearedCells: [snap] };
   }
 
   /** Advances TimeAttack countdown; transitions to PreFailed if time reaches 0. */

@@ -111,6 +111,9 @@ export const SPRITE_URLS = {
   guiMedalGold: new URL('../assets/gui-pro/icon_medal_gold.png', import.meta.url).href,
   guiMedalSilver: new URL('../assets/gui-pro/icon_medal_silver.png', import.meta.url).href,
   guiMedalBronze: new URL('../assets/gui-pro/icon_medal_bronze.png', import.meta.url).href,
+  fxGlow: new URL('../assets/gui-pro/fx_glow.png', import.meta.url).href,
+  fxCircleGlow: new URL('../assets/gui-pro/fx_circle_glow.png', import.meta.url).href,
+  fxStarYellow: new URL('../assets/gui-pro/fx_star_yellow.png', import.meta.url).href,
 } as const;
 
 export const AUDIO_URLS = {

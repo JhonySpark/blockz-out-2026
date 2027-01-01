@@ -3,6 +3,13 @@ import type { AppContext } from '../appContext';
 import { makeRng } from '../game/rng';
 import { GameSession } from '../game/session';
 import type { DeckShape, GridPos, PlacementResult, PowerUpId } from '../game/types';
+import {
+  ensureVfxTextures,
+  playBombThrowAndExplode,
+  playHammerStrike,
+  playLineClearExplosion,
+  spawnFuseSparks,
+} from '../game/vfx';
 import { seedFrom } from '../hook';
 import {
   createCasualCard,
@@ -49,6 +56,18 @@ export class GameScene extends Phaser.Scene {
   private draggingSource: { type: 'deck'; slot: number } | { type: 'hold' } | null = null;
   private hoverOrigin: GridPos | null = null;
   private activeTargetPower: 'bomb' | 'hammer' | null = null;
+  private draggingPower: 'bomb' | 'hammer' | null = null;
+  private powerDragMoved = false;
+  private powerDragStartX = 0;
+  private powerDragStartY = 0;
+  private powerAnimBusy = false;
+  private powerCursorContainer: Phaser.GameObjects.Container | null = null;
+  private powerCursorFlame: Phaser.GameObjects.Image | null = null;
+  private powerCursorTween: Phaser.Tweens.Tween | null = null;
+  private powerAreaGraphics: Phaser.GameObjects.Graphics | null = null;
+  private highlightedTargetCells: GridPos[] = [];
+  private powerHoverCell: GridPos | null = null;
+  private fuseSparkAccum = 0;
   private targetHintText: Phaser.GameObjects.Text | null = null;
 
   private scoreText!: Phaser.GameObjects.Text;
@@ -88,7 +107,13 @@ export class GameScene extends Phaser.Scene {
     const rng = makeRng(seedFrom(config.seed) + (isGems ? levelNumber * 31 : 0));
 
     this.activeTargetPower = null;
+    this.draggingPower = null;
+    this.powerAnimBusy = false;
+    this.powerHoverCell = null;
+    this.highlightedTargetCells = [];
     this.timeAccum = 0;
+    this.fuseSparkAccum = 0;
+    ensureVfxTextures(this);
 
     this.session = new GameSession({
       mode,
@@ -129,6 +154,19 @@ export class GameScene extends Phaser.Scene {
         if (expired) {
           this.showPreFailedPopup();
         }
+      }
+    }
+
+    // Animate lit bomb fuse flame & sparks while holding/aiming the bomb
+    if (this.activeTargetPower === 'bomb' && this.powerCursorContainer && this.powerCursorContainer.visible) {
+      if (this.powerCursorFlame) {
+        this.powerCursorFlame.setScale(0.75 + Math.random() * 0.45);
+        this.powerCursorFlame.setAngle(Phaser.Math.Between(-25, 25));
+      }
+      this.fuseSparkAccum += delta;
+      if (this.fuseSparkAccum >= 55) {
+        this.fuseSparkAccum = 0;
+        spawnFuseSparks(this, this.powerCursorContainer.x + 15, this.powerCursorContainer.y - 34, 1);
       }
     }
   }
@@ -522,33 +560,283 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onBoardCellClicked(r: number, c: number): void {
-    if (!this.activeTargetPower || this.session.phase !== 'Playing') return;
-    const { storage, audio } = this.ctx;
+    if (!this.activeTargetPower || this.draggingPower || this.powerAnimBusy || this.session.phase !== 'Playing') return;
+    this.executeTargetPowerAt(this.activeTargetPower, r, c);
+  }
 
-    if (this.activeTargetPower === 'bomb') {
-      const res = this.session.useBombAt(r, c);
-      if (res.cleared > 0) {
-        storage.consumePowerUp('bomb');
-        audio.playSfx('blockDestruction');
-        this.cameras.main.shake(180, 0.012);
-        this.spawnFloatingText(LOGICAL_W / 2, BOARD_CENTER_Y, `GIGA-BOMBA! +${res.points}`, '#ff6b6b');
+  private screenToBoardCell(x: number, y: number): GridPos | null {
+    const col = Math.floor((x - this.boardLeft) / this.cellSize);
+    const row = Math.floor((y - this.boardTop) / this.cellSize);
+    if (row < 0 || row >= this.session.board.rows || col < 0 || col >= this.session.board.columns) {
+      return null;
+    }
+    if (this.session.board.cells[row][col].disabled) return null;
+    return { row, col };
+  }
+
+  private getTargetAffectedCells(power: 'bomb' | 'hammer', row: number, col: number): GridPos[] {
+    const out: GridPos[] = [];
+    const inBounds = (r: number, c: number) =>
+      r >= 0 && r < this.session.board.rows && c >= 0 && c < this.session.board.columns;
+    if (power === 'hammer') {
+      if (inBounds(row, col) && !this.session.board.cells[row][col].disabled) {
+        out.push({ row, col });
       }
-    } else if (this.activeTargetPower === 'hammer') {
-      const res = this.session.useHammerAt(r, c);
-      if (res.cleared > 0) {
-        storage.consumePowerUp('hammer');
-        audio.playSfx('blockDestruction');
-        this.cameras.main.shake(100, 0.006);
-        this.spawnFloatingText(LOGICAL_W / 2, BOARD_CENTER_Y, `MARTELINHO! +${res.points}`, '#ffd54f');
+      return out;
+    }
+    for (let r = row - 1; r <= row + 1; r++) {
+      for (let c = col - 1; c <= col + 1; c++) {
+        if (inBounds(r, c) && !this.session.board.cells[r][c].disabled) {
+          out.push({ row: r, col: c });
+        }
       }
     }
+    return out;
+  }
 
+  private clearPowerTargetPreview(): void {
+    this.powerAreaGraphics?.destroy();
+    this.powerAreaGraphics = null;
+    for (const pos of this.highlightedTargetCells) {
+      const slot = this.cellSprites[pos.row]?.[pos.col];
+      slot?.block?.clearTint();
+      slot?.block?.setAlpha(1);
+    }
+    this.highlightedTargetCells = [];
+    this.powerHoverCell = null;
+  }
+
+  private updatePowerTargetPreview(pointer: Phaser.Input.Pointer): void {
+    if (!this.activeTargetPower || this.powerAnimBusy) return;
+
+    const aimX = pointer.x;
+    const aimY = this.draggingPower ? pointer.y - 75 : pointer.y;
+
+    if (this.powerCursorContainer) {
+      this.powerCursorContainer.setVisible(true);
+      this.powerCursorContainer.setPosition(aimX, aimY);
+    }
+
+    const cell = this.screenToBoardCell(aimX, aimY);
+    if (
+      cell &&
+      this.powerHoverCell &&
+      cell.row === this.powerHoverCell.row &&
+      cell.col === this.powerHoverCell.col
+    ) {
+      return;
+    }
+
+    this.clearPowerTargetPreview();
+    if (!cell) return;
+
+    this.powerHoverCell = cell;
+    const affected = this.getTargetAffectedCells(this.activeTargetPower, cell.row, cell.col);
+    const hasOccupied = affected.some(p => this.session.board.cells[p.row][p.col].itemId !== -1);
+
+    const g = this.add.graphics().setDepth(35);
+    this.powerAreaGraphics = g;
+
+    if (this.activeTargetPower === 'bomb') {
+      // Draw 3x3 danger blast zone overlay + outer glowing red-orange frame
+      let minR = cell.row;
+      let maxR = cell.row;
+      let minC = cell.col;
+      let maxC = cell.col;
+
+      for (const p of affected) {
+        minR = Math.min(minR, p.row);
+        maxR = Math.max(maxR, p.row);
+        minC = Math.min(minC, p.col);
+        maxC = Math.max(maxC, p.col);
+
+        const x = this.boardLeft + p.col * this.cellSize;
+        const y = this.boardTop + p.row * this.cellSize;
+        const occupied = this.session.board.cells[p.row][p.col].itemId !== -1;
+
+        g.fillStyle(occupied ? 0xff2222 : 0xff6b2b, occupied ? 0.42 : 0.2);
+        g.fillRoundedRect(x + 2, y + 2, this.cellSize - 4, this.cellSize - 4, 8);
+
+        if (occupied) {
+          this.cellSprites[p.row][p.col].block?.setTint(0xff3b3b);
+          this.highlightedTargetCells.push(p);
+        }
+      }
+
+      const boxX = this.boardLeft + minC * this.cellSize;
+      const boxY = this.boardTop + minR * this.cellSize;
+      const boxW = (maxC - minC + 1) * this.cellSize;
+      const boxH = (maxR - minR + 1) * this.cellSize;
+      g.lineStyle(5, hasOccupied ? 0xff3b3b : 0xff9f43, 0.95);
+      g.strokeRoundedRect(boxX - 2, boxY - 2, boxW + 4, boxH + 4, 12);
+      g.lineStyle(2, 0xffe066, 0.9);
+      g.strokeRoundedRect(boxX + 2, boxY + 2, boxW - 4, boxH - 4, 10);
+    } else {
+      // Hammer: highlight the exact target cell
+      const x = this.boardLeft + cell.col * this.cellSize;
+      const y = this.boardTop + cell.row * this.cellSize;
+      const occupied = this.session.board.cells[cell.row][cell.col].itemId !== -1;
+
+      g.fillStyle(occupied ? 0xff3b3b : 0x94a3b8, occupied ? 0.42 : 0.16);
+      g.fillRoundedRect(x + 2, y + 2, this.cellSize - 4, this.cellSize - 4, 8);
+      g.lineStyle(5, occupied ? 0xffd54f : 0x94a3b8, 0.95);
+      g.strokeRoundedRect(x - 1, y - 1, this.cellSize + 2, this.cellSize + 2, 10);
+
+      if (occupied) {
+        this.cellSprites[cell.row][cell.col].block?.setTint(0xff4d4d);
+        this.highlightedTargetCells.push(cell);
+      }
+    }
+  }
+
+  private createPowerCursor(power: 'bomb' | 'hammer', x: number, y: number): void {
+    this.destroyPowerCursor();
+
+    const container = this.add.container(x, y).setDepth(75);
+    this.powerCursorContainer = container;
+
+    if (power === 'hammer') {
+      const hammerImg = this.add
+        .image(14, -10, 'guiIconHammer')
+        .setDisplaySize(86, 86)
+        .setOrigin(0.75, 0.78)
+        .setAngle(28);
+      container.add(hammerImg);
+
+      // Rhythmic hammering ready-swing animation while holding/aiming
+      this.powerCursorTween = this.tweens.add({
+        targets: hammerImg,
+        angle: { from: 38, to: -26 },
+        duration: 280,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    } else {
+      const glow = this.add
+        .image(0, 0, 'fxCircleGlow')
+        .setDisplaySize(112, 112)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0xff5a1f)
+        .setAlpha(0.55);
+      const bombImg = this.add.image(0, 0, 'guiIconBomb').setDisplaySize(82, 82);
+      const flame = this.add
+        .image(15, -34, 'vfxFirePuff')
+        .setDisplaySize(36, 36)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      this.powerCursorFlame = flame;
+      container.add([glow, bombImg, flame]);
+
+      // Urgent pulsing wobble while holding lit bomb
+      this.powerCursorTween = this.tweens.add({
+        targets: bombImg,
+        angle: { from: -9, to: 9 },
+        scaleX: { from: bombImg.scaleX * 0.96, to: bombImg.scaleX * 1.07 },
+        scaleY: { from: bombImg.scaleY * 0.96, to: bombImg.scaleY * 1.07 },
+        duration: 220,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+  }
+
+  private destroyPowerCursor(): void {
+    this.powerCursorTween?.stop();
+    this.powerCursorTween = null;
+    this.powerCursorFlame = null;
+    this.powerCursorContainer?.destroy();
+    this.powerCursorContainer = null;
+  }
+
+  private executeTargetPowerAt(power: 'bomb' | 'hammer', r: number, c: number, originX?: number, originY?: number): void {
+    const { storage, audio } = this.ctx;
+    const targetX = this.boardLeft + c * this.cellSize + this.cellSize / 2;
+    const targetY = this.boardTop + r * this.cellSize + this.cellSize / 2;
+
+    if (power === 'hammer') {
+      const cell = this.session.board.cells[r]?.[c];
+      if (!cell || cell.disabled || cell.itemId === -1) {
+        this.spawnFloatingText(targetX, targetY - 24, 'Selecione um bloco!', '#ffd54f');
+        return;
+      }
+      const snapshot = { ...cell };
+      this.powerAnimBusy = true;
+      this.clearTargetPowerMode();
+
+      playHammerStrike(
+        this,
+        targetX,
+        targetY,
+        this.cellSize,
+        snapshot,
+        () => {
+          const res = this.session.useHammerAt(r, c);
+          if (res.cleared > 0) {
+            storage.consumePowerUp('hammer');
+            audio.playSfx('blockDestruction');
+            this.spawnFloatingText(targetX, targetY - 36, `MARTELINHO! +${res.points}`, '#ffd54f');
+          }
+          this.syncBoardVisuals();
+          this.refreshModeIndicators();
+          this.rebuildDeckAndHoldVisuals();
+          this.rebuildPowerBar();
+        },
+        () => {
+          this.powerAnimBusy = false;
+          this.checkEndStatePopups();
+        },
+      );
+      return;
+    }
+
+    // Giga-Bomb: check if any occupied block is in the 3x3 blast radius
+    const affected = this.getTargetAffectedCells('bomb', r, c);
+    const occupiedSnapshots = affected
+      .map(p => this.session.board.cells[p.row][p.col])
+      .filter(cell => cell.itemId !== -1)
+      .map(cell => ({ ...cell }));
+
+    if (occupiedSnapshots.length === 0) {
+      this.spawnFloatingText(targetX, targetY - 24, 'Nenhum bloco na área!', '#ff8a65');
+      return;
+    }
+
+    const startX = originX ?? 126 + 2 * 156;
+    const startY = originY ?? POWER_Y - 14;
+
+    this.powerAnimBusy = true;
     this.clearTargetPowerMode();
-    this.syncBoardVisuals();
-    this.refreshModeIndicators();
-    this.rebuildDeckAndHoldVisuals();
-    this.rebuildPowerBar();
-    this.checkEndStatePopups();
+
+    playBombThrowAndExplode(
+      this,
+      startX,
+      startY,
+      targetX,
+      targetY,
+      this.cellSize,
+      occupiedSnapshots,
+      r,
+      c,
+      this.boardLeft,
+      this.boardTop,
+      () => {
+        const res = this.session.useBombAt(r, c);
+        if (res.cleared > 0) {
+          storage.consumePowerUp('bomb');
+          audio.playSfx('blockDestruction');
+          this.spawnFloatingText(targetX, targetY - 40, `GIGA-BOMBA! +${res.points}`, '#ff6b6b');
+        }
+        this.syncBoardVisuals();
+        this.refreshModeIndicators();
+        this.rebuildDeckAndHoldVisuals();
+        this.rebuildPowerBar();
+      },
+      () => {
+        this.powerAnimBusy = false;
+        this.checkEndStatePopups();
+      },
+    );
   }
 
   private syncBoardVisuals(): void {
@@ -668,10 +956,24 @@ export class GameScene extends Phaser.Scene {
       const isActive = this.activeTargetPower === p.id;
 
       const btn = this.add.container(x, POWER_Y);
+      const isBomb = p.id === 'bomb';
       const bg = isActive
         ? createGuiButton9Slice(this, 0, 0, 132, 104, 'guiBtnYellow')
-        : createCasualCard(this, 0, 0, 132, 104, 18, 0x0e285c, p.color, 0.95);
-      const icon = this.add.image(0, -14, p.icon).setDisplaySize(46, 46);
+        : createCasualCard(this, 0, 0, 132, 104, 18, isBomb ? 0x3b1224 : 0x0e285c, p.color, 0.96);
+
+      const children: Phaser.GameObjects.GameObject[] = [bg];
+      if (isBomb) {
+        const bombAura = this.add
+          .image(0, -14, 'fxCircleGlow')
+          .setDisplaySize(86, 86)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setTint(0xff5a1f)
+          .setAlpha(isActive ? 0.8 : 0.45);
+        children.push(bombAura);
+      }
+
+      const iconSize = isBomb ? 56 : 46;
+      const icon = this.add.image(0, -14, p.icon).setDisplaySize(iconSize, iconSize);
       const label = this.add
         .text(0, 26, p.label, {
           fontFamily: FONT,
@@ -693,23 +995,46 @@ export class GameScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
 
-      btn.add([bg, icon, label, badge, badgeTxt]);
+      children.push(icon, label, badge, badgeTxt);
+      btn.add(children);
 
       const hit = this.add.zone(x, POWER_Y, 128, 108).setInteractive({ useHandCursor: true });
-      hit.on('pointerup', () => {
-        if (this.session.phase !== 'Playing') return;
-        audio.playSfx('click');
-        if (count <= 0) {
-          modal.showCoinsShop(() => this.rebuildPowerBar(), 'items');
-          return;
-        }
-        this.activatePowerUp(p.id);
-      });
+      if (p.id === 'bomb' || p.id === 'hammer') {
+        const targetId = p.id;
+        hit.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+          if (this.session.phase !== 'Playing' || this.powerAnimBusy) return;
+          audio.playSfx('click');
+          if (count <= 0) {
+            modal.showCoinsShop(() => this.rebuildPowerBar(), 'items');
+            return;
+          }
+          if (this.activeTargetPower === targetId) {
+            this.clearTargetPowerMode();
+            this.rebuildPowerBar();
+            return;
+          }
+          this.draggingPower = targetId;
+          this.powerDragMoved = false;
+          this.powerDragStartX = pointer.x;
+          this.powerDragStartY = pointer.y;
+          this.activatePowerUp(targetId, pointer);
+        });
+      } else {
+        hit.on('pointerup', () => {
+          if (this.session.phase !== 'Playing' || this.powerAnimBusy) return;
+          audio.playSfx('click');
+          if (count <= 0) {
+            modal.showCoinsShop(() => this.rebuildPowerBar(), 'items');
+            return;
+          }
+          this.activatePowerUp(p.id);
+        });
+      }
       this.powerBarContainer.add([btn, hit]);
     });
   }
 
-  private activatePowerUp(id: PowerUpId): void {
+  private activatePowerUp(id: PowerUpId, pointer?: Phaser.Input.Pointer): void {
     const { storage, audio } = this.ctx;
     if (id === 'rotate') {
       if (this.session.useRotatePower()) {
@@ -730,28 +1055,40 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    // Toggle targeting mode for bomb or hammer
-    if (this.activeTargetPower === id) {
-      this.clearTargetPowerMode();
-    } else {
-      this.activeTargetPower = id;
-      this.targetHintText?.destroy();
-      this.targetHintText = this.add
-        .text(LOGICAL_W / 2, 182, id === 'bomb' ? '💣 Toque no tabuleiro para explodir 3×3!' : '🔨 Toque em um bloco para destruir!', {
+    // Arm targeting mode for bomb or hammer with live animated cursor
+    this.clearPowerTargetPreview();
+    this.activeTargetPower = id;
+    this.targetHintText?.destroy();
+    this.targetHintText = this.add
+      .text(
+        LOGICAL_W / 2,
+        232,
+        id === 'bomb'
+          ? 'ARRASTE OU TOQUE NO TABULEIRO • EXPLOSÃO 3×3'
+          : 'ARRASTE OU TOQUE EM UM BLOCO PARA QUEBRAR',
+        {
           fontFamily: FONT,
-          fontSize: '20px',
+          fontSize: '18px',
           color: '#ffd54f',
           stroke: '#0d152a',
           strokeThickness: 5,
-        })
-        .setOrigin(0.5)
-        .setDepth(70);
-    }
+        },
+      )
+      .setOrigin(0.5)
+      .setDepth(70);
+
+    const startX = pointer ? pointer.x : LOGICAL_W / 2;
+    const startY = pointer ? (this.draggingPower ? pointer.y - 75 : pointer.y) : BOARD_CENTER_Y;
+    this.createPowerCursor(id, startX, startY);
     this.rebuildPowerBar();
   }
 
   private clearTargetPowerMode(): void {
     this.activeTargetPower = null;
+    this.draggingPower = null;
+    this.powerDragMoved = false;
+    this.clearPowerTargetPreview();
+    this.destroyPowerCursor();
     this.targetHintText?.destroy();
     this.targetHintText = null;
   }
@@ -780,11 +1117,36 @@ export class GameScene extends Phaser.Scene {
 
   private setupDragInput(): void {
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (this.activeTargetPower && !this.powerAnimBusy) {
+        if (this.draggingPower) {
+          const dist = Math.hypot(pointer.x - this.powerDragStartX, pointer.y - this.powerDragStartY);
+          if (dist > 18) this.powerDragMoved = true;
+        }
+        this.updatePowerTargetPreview(pointer);
+        return;
+      }
       if (!this.draggingSource || !this.dragContainer) return;
       this.updateDragPosition(pointer);
     });
 
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (this.draggingPower) {
+        const power = this.draggingPower;
+        const moved = this.powerDragMoved;
+        this.draggingPower = null;
+        this.powerDragMoved = false;
+
+        if (moved) {
+          const cell = this.screenToBoardCell(pointer.x, pointer.y - 75);
+          if (cell) {
+            this.executeTargetPowerAt(power, cell.row, cell.col, pointer.x, pointer.y - 75);
+          } else {
+            this.clearTargetPowerMode();
+            this.rebuildPowerBar();
+          }
+        }
+        return;
+      }
       if (!this.draggingSource) return;
       this.finishDragging(pointer);
     });
@@ -936,7 +1298,18 @@ export class GameScene extends Phaser.Scene {
     if (result.linesCleared > 0) {
       audio.playSfx('blockDestruction');
       audio.playCombo(result.combo);
-      this.cameras.main.shake(120, 0.005 * Math.min(3, result.linesCleared));
+      this.cameras.main.shake(150, 0.006 * Math.min(3, result.linesCleared));
+      playLineClearExplosion(
+        this,
+        this.boardLeft,
+        this.boardTop,
+        this.cellSize,
+        this.session.board.rows,
+        this.session.board.columns,
+        result.clearedRows,
+        result.clearedCols,
+        result.clearedCells,
+      );
 
       if (result.combo > 1) {
         this.boardOutline.setVisible(true);
