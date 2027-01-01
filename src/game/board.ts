@@ -20,6 +20,7 @@ export class Board {
         bonusItemId: null,
         disabled: false,
         highlighted: false,
+        initialBlock: false,
       })),
     );
   }
@@ -39,6 +40,7 @@ export class Board {
         cell.disabled = rowDef.disabled[c] ?? false;
         cell.highlighted = rowDef.highlighted[c] ?? false;
         cell.itemId = itemId;
+        cell.initialBlock = itemId !== -1 && !cell.disabled;
         if (hasBonus && fallbackBonusIds.length > 0) {
           cell.bonusItemId = fallbackBonusIds[bonusCursor % fallbackBonusIds.length];
           bonusCursor++;
@@ -89,6 +91,7 @@ export class Board {
       const cell = this.cells[r][c];
       cell.itemId = block.itemId;
       cell.bonusItemId = block.bonusItemId;
+      cell.initialBlock = false;
       placed.push({ row: r, col: c });
     }
     return placed;
@@ -159,19 +162,27 @@ export class Board {
       const cell = this.cells[snap.row][snap.col];
       cell.itemId = -1;
       cell.bonusItemId = null;
+      cell.initialBlock = false;
     }
 
     return Array.from(toClear.values());
   }
 
-  /** Clears a single occupied cell (Hammer power-up). */
-  public clearSingleCell(row: number, col: number): CellState | null {
-    if (!this.isInside(row, col)) return null;
+  /** Returns true when a cell contains a player-placed block that power-ups (Bomb/Hammer) may destroy. */
+  public isPowerUpDestructible(row: number, col: number): boolean {
+    if (!this.isInside(row, col)) return false;
     const cell = this.cells[row][col];
-    if (cell.disabled || cell.itemId === -1) return null;
+    return !cell.disabled && cell.itemId !== -1 && !cell.initialBlock;
+  }
+
+  /** Clears a single player-placed occupied cell (Hammer power-up). Level-initialized blocks are protected. */
+  public clearSingleCell(row: number, col: number): CellState | null {
+    if (!this.isPowerUpDestructible(row, col)) return null;
+    const cell = this.cells[row][col];
     const snap = { ...cell };
     cell.itemId = -1;
     cell.bonusItemId = null;
+    cell.initialBlock = false;
     return snap;
   }
 

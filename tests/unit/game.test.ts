@@ -231,4 +231,50 @@ describe('Hold, Power-ups & New Modes', () => {
     sh.scoreTracker.score = 260;
     expect(sh.getStarProgress().stars).toBe(2);
   });
+
+  it('protects level-initialized blocks from Hammer and Giga-Bomb power-ups', () => {
+    const single = shapes.find(s => s.id === 'Single')!;
+    const prefilledLevel: LevelDef = {
+      id: 'ProtectedTest',
+      name: 'ProtectedTest',
+      rows: 8,
+      columns: 8,
+      levelType: 'Score',
+      targets: [{ type: 'score', bonusItemId: null, amount: 100 }],
+      grid: Array.from({ length: 8 }, () => ({
+        cells: Array(8).fill(-1),
+        bonusItems: Array(8).fill(false),
+        disabled: Array(8).fill(false),
+        highlighted: Array(8).fill(false),
+      })),
+    };
+    // Pre-placed block from level definition at (3,3)
+    prefilledLevel.grid[3].cells[3] = 2;
+
+    const session = new GameSession({
+      mode: 'GemsOut',
+      level: prefilledLevel,
+      levelNumber: 1,
+      shapes: [single],
+      colorItemIds: [1],
+      config,
+      rng: makeRng(9),
+    });
+    session.startPlaying();
+
+    // Player places a block right next to it at (3,4)
+    expect(session.placeFromDeck(0, 3, 4).placed).toBe(true);
+    expect(session.board.cells[3][3].initialBlock).toBe(true);
+    expect(session.board.cells[3][4].initialBlock).toBe(false);
+
+    // Hammer cannot destroy the level-initialized block
+    expect(session.useHammerAt(3, 3).cleared).toBe(0);
+    expect(session.board.cells[3][3].itemId).toBe(2);
+
+    // Bomb at (3,3) destroys ONLY the player-placed neighbor (3,4), keeping (3,3) intact
+    const bombRes = session.useBombAt(3, 3);
+    expect(bombRes.cleared).toBe(1);
+    expect(session.board.cells[3][3].itemId).toBe(2);
+    expect(session.board.cells[3][4].itemId).toBe(-1);
+  });
 });

@@ -672,3 +672,245 @@ export function playBombThrowAndExplode(
     },
   });
 }
+
+/**
+ * Plays a crisp 90° clockwise spin animation with cyan energy rings and sparks
+ * on every active deck/hold shape container when Gira-Peça is activated.
+ */
+export function playRotateDeckFx(
+  scene: Phaser.Scene,
+  targets: Array<{ container: Phaser.GameObjects.Container; x: number; y: number }>,
+  onComplete: () => void,
+): void {
+  ensureVfxTextures(scene);
+  if (targets.length === 0) {
+    onComplete();
+    return;
+  }
+
+  let finished = 0;
+  const total = targets.length;
+
+  targets.forEach((t, idx) => {
+    const delay = idx * 35;
+    scene.time.delayedCall(delay, () => {
+      // Cyan energy ring expanding around the spinning piece
+      const ring = scene.add
+        .image(t.x, t.y, 'vfxRing')
+        .setDisplaySize(54, 54)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0x38bdf8)
+        .setAlpha(0.95)
+        .setDepth(VFX_DEPTH_FIRE);
+
+      scene.tweens.add({
+        targets: ring,
+        displayWidth: 148,
+        displayHeight: 148,
+        angle: 110,
+        alpha: 0,
+        duration: 300,
+        ease: 'Cubic.easeOut',
+        onComplete: () => ring.destroy(),
+      });
+
+      // Soft cyan glow pulse behind piece
+      const glow = scene.add
+        .image(t.x, t.y, 'fxCircleGlow')
+        .setDisplaySize(90, 90)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0x7dd3fc)
+        .setAlpha(0.75)
+        .setDepth(VFX_DEPTH_SHARDS);
+
+      scene.tweens.add({
+        targets: glow,
+        displayWidth: 145,
+        displayHeight: 145,
+        alpha: 0,
+        duration: 260,
+        ease: 'Cubic.easeOut',
+        onComplete: () => glow.destroy(),
+      });
+
+      // Orbiting cyan sparks
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI * 2 * i) / 6;
+        const spd = Phaser.Math.FloatBetween(95, 175);
+        const sp = scene.add
+          .image(t.x + Math.cos(ang) * 24, t.y + Math.sin(ang) * 24, i % 2 === 0 ? 'fxStarYellow' : 'vfxSparkDot')
+          .setDisplaySize(16, 16)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setTint(0x38bdf8)
+          .setDepth(VFX_DEPTH_FIRE + 1);
+
+        animateBallistic(scene, sp, {
+          vx: Math.cos(ang + 0.8) * spd,
+          vy: Math.sin(ang + 0.8) * spd - 35,
+          gravity: 340,
+          spinDeg: 360,
+          duration: 290,
+          endScale: 0.08,
+          endAlpha: 0,
+        });
+      }
+
+      // Spin the piece container 90° CW with a snappy scale pop
+      if (t.container.active) {
+        scene.tweens.add({
+          targets: t.container,
+          angle: 90,
+          scaleX: 1.18,
+          scaleY: 1.18,
+          duration: 140,
+          ease: 'Cubic.easeOut',
+          onComplete: () => {
+            if (!t.container.active) {
+              finished++;
+              if (finished >= total) onComplete();
+              return;
+            }
+            scene.tweens.add({
+              targets: t.container,
+              scaleX: 1,
+              scaleY: 1,
+              duration: 100,
+              ease: 'Back.easeOut',
+              onComplete: () => {
+                finished++;
+                if (finished >= total) onComplete();
+              },
+            });
+          },
+        });
+      } else {
+        finished++;
+        if (finished >= total) onComplete();
+      }
+    });
+  });
+}
+
+/**
+ * Plays a purple electric swap/teleport effect across the 3 deck slots:
+ * old shapes implode into a purple burst, `onSwap()` regenerates the deck,
+ * and the new shapes pop in with an elastic bounce and sparks.
+ */
+export function playSwapDeckFx(
+  scene: Phaser.Scene,
+  oldSlots: Array<{ container: Phaser.GameObjects.Container | null; x: number; y: number }>,
+  onSwap: () => Array<{ container: Phaser.GameObjects.Container | null; x: number; y: number }>,
+  onComplete: () => void,
+): void {
+  ensureVfxTextures(scene);
+
+  // Horizontal electric sweep across the deck tray
+  const sweep = scene.add
+    .rectangle(272, oldSlots[0]?.y ?? 944, 468, 128, 0xc084fc, 0.35)
+    .setBlendMode(Phaser.BlendModes.ADD)
+    .setDepth(VFX_DEPTH_BEAM);
+  scene.tweens.add({
+    targets: sweep,
+    scaleY: 0.08,
+    alpha: 0,
+    duration: 240,
+    ease: 'Cubic.easeOut',
+    onComplete: () => sweep.destroy(),
+  });
+
+  // Phase 1: Old shapes shrink/swirl out with purple bursts
+  for (const s of oldSlots) {
+    const glow = scene.add
+      .image(s.x, s.y, 'fxCircleGlow')
+      .setDisplaySize(70, 70)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0xa855f7)
+      .setAlpha(0.85)
+      .setDepth(VFX_DEPTH_FIRE);
+
+    scene.tweens.add({
+      targets: glow,
+      displayWidth: 160,
+      displayHeight: 160,
+      alpha: 0,
+      duration: 260,
+      ease: 'Cubic.easeOut',
+      onComplete: () => glow.destroy(),
+    });
+
+    if (s.container && s.container.active) {
+      scene.tweens.add({
+        targets: s.container,
+        scaleX: 0.1,
+        scaleY: 0.1,
+        angle: -55,
+        alpha: 0,
+        duration: 160,
+        ease: 'Back.easeIn',
+      });
+    }
+  }
+
+  // Phase 2: Regenerate deck and pop new shapes in with electric rings & sparks
+  scene.time.delayedCall(170, () => {
+    const newSlots = onSwap();
+
+    newSlots.forEach((s, idx) => {
+      const delay = idx * 40;
+      if (s.container && s.container.active) {
+        const targetAlpha = s.container.alpha;
+        s.container.setScale(0.15).setAlpha(0);
+        scene.tweens.add({
+          targets: s.container,
+          scaleX: 1,
+          scaleY: 1,
+          alpha: targetAlpha,
+          delay,
+          duration: 240,
+          ease: 'Back.easeOut',
+        });
+      }
+
+      scene.time.delayedCall(delay, () => {
+        const ring = scene.add
+          .image(s.x, s.y, 'vfxRing')
+          .setDisplaySize(46, 46)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setTint(0xd8b4fe)
+          .setDepth(VFX_DEPTH_FIRE);
+        scene.tweens.add({
+          targets: ring,
+          displayWidth: 146,
+          displayHeight: 146,
+          alpha: 0,
+          duration: 280,
+          ease: 'Cubic.easeOut',
+          onComplete: () => ring.destroy(),
+        });
+
+        for (let i = 0; i < 6; i++) {
+          const ang = (Math.PI * 2 * i) / 6 + Phaser.Math.FloatBetween(-0.2, 0.2);
+          const spd = Phaser.Math.FloatBetween(100, 200);
+          const sp = scene.add
+            .image(s.x, s.y, i % 2 === 0 ? 'fxStarYellow' : 'vfxSparkDot')
+            .setDisplaySize(i % 2 === 0 ? 20 : 14, i % 2 === 0 ? 20 : 14)
+            .setBlendMode(Phaser.BlendModes.ADD)
+            .setTint(i % 3 === 0 ? 0xfde047 : 0xc084fc)
+            .setDepth(VFX_DEPTH_FIRE + 1);
+
+          animateBallistic(scene, sp, {
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 50,
+            gravity: 460,
+            spinDeg: Phaser.Math.Between(-360, 360),
+            duration: 300,
+            endScale: 0.06,
+            endAlpha: 0,
+          });
+        }
+      });
+    });
+
+    scene.time.delayedCall(320, onComplete);
+  });
+}

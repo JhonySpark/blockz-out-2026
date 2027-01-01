@@ -8,6 +8,8 @@ import {
   playBombThrowAndExplode,
   playHammerStrike,
   playLineClearExplosion,
+  playRotateDeckFx,
+  playSwapDeckFx,
   spawnFuseSparks,
 } from '../game/vfx';
 import { seedFrom } from '../hook';
@@ -632,7 +634,7 @@ export class GameScene extends Phaser.Scene {
 
     this.powerHoverCell = cell;
     const affected = this.getTargetAffectedCells(this.activeTargetPower, cell.row, cell.col);
-    const hasOccupied = affected.some(p => this.session.board.cells[p.row][p.col].itemId !== -1);
+    const hasDestructible = affected.some(p => this.session.board.isPowerUpDestructible(p.row, p.col));
 
     const g = this.add.graphics().setDepth(35);
     this.powerAreaGraphics = g;
@@ -652,12 +654,12 @@ export class GameScene extends Phaser.Scene {
 
         const x = this.boardLeft + p.col * this.cellSize;
         const y = this.boardTop + p.row * this.cellSize;
-        const occupied = this.session.board.cells[p.row][p.col].itemId !== -1;
+        const destructible = this.session.board.isPowerUpDestructible(p.row, p.col);
 
-        g.fillStyle(occupied ? 0xff2222 : 0xff6b2b, occupied ? 0.42 : 0.2);
+        g.fillStyle(destructible ? 0xff2222 : 0xff6b2b, destructible ? 0.42 : 0.16);
         g.fillRoundedRect(x + 2, y + 2, this.cellSize - 4, this.cellSize - 4, 8);
 
-        if (occupied) {
+        if (destructible) {
           this.cellSprites[p.row][p.col].block?.setTint(0xff3b3b);
           this.highlightedTargetCells.push(p);
         }
@@ -667,22 +669,22 @@ export class GameScene extends Phaser.Scene {
       const boxY = this.boardTop + minR * this.cellSize;
       const boxW = (maxC - minC + 1) * this.cellSize;
       const boxH = (maxR - minR + 1) * this.cellSize;
-      g.lineStyle(5, hasOccupied ? 0xff3b3b : 0xff9f43, 0.95);
+      g.lineStyle(5, hasDestructible ? 0xff3b3b : 0xff9f43, 0.95);
       g.strokeRoundedRect(boxX - 2, boxY - 2, boxW + 4, boxH + 4, 12);
       g.lineStyle(2, 0xffe066, 0.9);
       g.strokeRoundedRect(boxX + 2, boxY + 2, boxW - 4, boxH - 4, 10);
     } else {
-      // Hammer: highlight the exact target cell
+      // Hammer: highlight the exact target cell only if player-placed
       const x = this.boardLeft + cell.col * this.cellSize;
       const y = this.boardTop + cell.row * this.cellSize;
-      const occupied = this.session.board.cells[cell.row][cell.col].itemId !== -1;
+      const destructible = this.session.board.isPowerUpDestructible(cell.row, cell.col);
 
-      g.fillStyle(occupied ? 0xff3b3b : 0x94a3b8, occupied ? 0.42 : 0.16);
+      g.fillStyle(destructible ? 0xff3b3b : 0x94a3b8, destructible ? 0.42 : 0.16);
       g.fillRoundedRect(x + 2, y + 2, this.cellSize - 4, this.cellSize - 4, 8);
-      g.lineStyle(5, occupied ? 0xffd54f : 0x94a3b8, 0.95);
+      g.lineStyle(5, destructible ? 0xffd54f : 0x94a3b8, 0.95);
       g.strokeRoundedRect(x - 1, y - 1, this.cellSize + 2, this.cellSize + 2, 10);
 
-      if (occupied) {
+      if (destructible) {
         this.cellSprites[cell.row][cell.col].block?.setTint(0xff4d4d);
         this.highlightedTargetCells.push(cell);
       }
@@ -760,6 +762,10 @@ export class GameScene extends Phaser.Scene {
         this.spawnFloatingText(targetX, targetY - 24, 'Selecione um bloco!', '#ffd54f');
         return;
       }
+      if (cell.initialBlock) {
+        this.spawnFloatingText(targetX, targetY - 24, 'Bloco da fase protegido!', '#ff8a65');
+        return;
+      }
       const snapshot = { ...cell };
       this.powerAnimBusy = true;
       this.clearTargetPowerMode();
@@ -790,15 +796,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    // Giga-Bomb: check if any occupied block is in the 3x3 blast radius
+    // Giga-Bomb: check if any player-placed (destructible) block is in the 3x3 blast radius
     const affected = this.getTargetAffectedCells('bomb', r, c);
     const occupiedSnapshots = affected
-      .map(p => this.session.board.cells[p.row][p.col])
-      .filter(cell => cell.itemId !== -1)
-      .map(cell => ({ ...cell }));
+      .filter(p => this.session.board.isPowerUpDestructible(p.row, p.col))
+      .map(p => ({ ...this.session.board.cells[p.row][p.col] }));
 
     if (occupiedSnapshots.length === 0) {
-      this.spawnFloatingText(targetX, targetY - 24, 'Nenhum bloco na área!', '#ff8a65');
+      this.spawnFloatingText(targetX, targetY - 24, 'Nenhum bloco destrutível!', '#ff8a65');
       return;
     }
 
@@ -959,20 +964,11 @@ export class GameScene extends Phaser.Scene {
       const isBomb = p.id === 'bomb';
       const bg = isActive
         ? createGuiButton9Slice(this, 0, 0, 132, 104, 'guiBtnYellow')
-        : createCasualCard(this, 0, 0, 132, 104, 18, isBomb ? 0x3b1224 : 0x0e285c, p.color, 0.96);
+        : createCasualCard(this, 0, 0, 132, 104, 18, 0x0e285c, p.color, 0.96);
 
       const children: Phaser.GameObjects.GameObject[] = [bg];
-      if (isBomb) {
-        const bombAura = this.add
-          .image(0, -14, 'fxCircleGlow')
-          .setDisplaySize(86, 86)
-          .setBlendMode(Phaser.BlendModes.ADD)
-          .setTint(0xff5a1f)
-          .setAlpha(isActive ? 0.8 : 0.45);
-        children.push(bombAura);
-      }
 
-      const iconSize = isBomb ? 56 : 46;
+      const iconSize = isBomb ? 54 : 46;
       const icon = this.add.image(0, -14, p.icon).setDisplaySize(iconSize, iconSize);
       const label = this.add
         .text(0, 26, p.label, {
@@ -1036,22 +1032,73 @@ export class GameScene extends Phaser.Scene {
 
   private activatePowerUp(id: PowerUpId, pointer?: Phaser.Input.Pointer): void {
     const { storage, audio } = this.ctx;
+    const slotXs = [122, 272, 422];
+
     if (id === 'rotate') {
-      if (this.session.useRotatePower()) {
-        storage.consumePowerUp('rotate');
-        audio.playSfx('placeShape');
-        this.rebuildDeckAndHoldVisuals();
-        this.rebuildPowerBar();
+      if (this.powerAnimBusy) return;
+      const targets: Array<{ container: Phaser.GameObjects.Container; x: number; y: number }> = [];
+      for (let i = 0; i < 3; i++) {
+        const c = this.deckContainers[i];
+        if (c && this.session.deck[i]) {
+          targets.push({ container: c, x: slotXs[i], y: DECK_Y });
+        }
       }
+      if (this.holdContainer && this.session.holdShape) {
+        // Rotate only the held shape visual inside holdContainer (index 2)
+        const heldVisual = this.holdContainer.list[2];
+        if (heldVisual instanceof Phaser.GameObjects.Container) {
+          targets.push({ container: heldVisual, x: HOLD_X, y: DECK_Y + 12 });
+        }
+      }
+      if (targets.length === 0) return;
+
+      this.clearTargetPowerMode();
+      this.powerAnimBusy = true;
+      audio.playSfx('placeShape');
+
+      playRotateDeckFx(this, targets, () => {
+        if (this.session.useRotatePower()) {
+          storage.consumePowerUp('rotate');
+          this.rebuildDeckAndHoldVisuals();
+          this.rebuildPowerBar();
+        }
+        this.powerAnimBusy = false;
+      });
       return;
     }
+
     if (id === 'swap') {
-      if (this.session.useSwapPower()) {
-        storage.consumePowerUp('swap');
-        audio.playSfx('placeShape');
-        this.rebuildDeckAndHoldVisuals();
-        this.rebuildPowerBar();
-      }
+      if (this.powerAnimBusy) return;
+      this.clearTargetPowerMode();
+      this.powerAnimBusy = true;
+      audio.playSfx('placeShape');
+
+      const oldSlots = slotXs.map((x, i) => ({
+        container: this.deckContainers[i],
+        x,
+        y: DECK_Y,
+      }));
+
+      playSwapDeckFx(
+        this,
+        oldSlots,
+        () => {
+          if (this.session.useSwapPower()) {
+            storage.consumePowerUp('swap');
+            audio.playSfx('spinBonus', 0.65);
+            this.rebuildDeckAndHoldVisuals();
+            this.rebuildPowerBar();
+          }
+          return slotXs.map((x, i) => ({
+            container: this.deckContainers[i],
+            x,
+            y: DECK_Y,
+          }));
+        },
+        () => {
+          this.powerAnimBusy = false;
+        },
+      );
       return;
     }
 

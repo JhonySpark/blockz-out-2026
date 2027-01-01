@@ -91,6 +91,8 @@ export interface CellState {
   bonusItemId: number | null;
   disabled: boolean;
   highlighted: boolean;
+  /** True when pre-populated by the level definition (protected from Hammer/Bomb power-ups). */
+  initialBlock: boolean;
 }
 
 /** A single active block inside a spawned shape instance. */
