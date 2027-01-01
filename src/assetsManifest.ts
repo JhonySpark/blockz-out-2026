@@ -92,6 +92,7 @@ export const SPRITE_URLS = {
   guiResBtnYellow: new URL('../assets/gui-pro/res_btn_yellow.png', import.meta.url).href,
   guiResIconAdd: new URL('../assets/gui-pro/res_icon_add.png', import.meta.url).href,
   guiIconLevelFrame: new URL('../assets/gui-pro/icon_level_frame.png', import.meta.url).href,
+  guiIconLevelBadge: new URL('../assets/gui-pro/icon_level_badge.png', import.meta.url).href,
   guiSlider01Bg: new URL('../assets/gui-pro/slider01_bg.png', import.meta.url).href,
   guiSlider01FillBlue: new URL('../assets/gui-pro/slider01_fill_blue.png', import.meta.url).href,
   guiIconHourglass: new URL('../assets/gui-pro/icon_hourglass.png', import.meta.url).href,

@@ -131,21 +131,23 @@ export class MainMenuScene extends Phaser.Scene {
   private createTopBar(width: number): void {
     const { storage, audio, modal } = this.ctx;
 
-    const barH = 104;
+    const barH = 100;
+    const centerY = 54;
     const bar = this.add.graphics().setDepth(20);
-    bar.fillStyle(0x061b40, 0.8);
+    bar.fillStyle(0x061b40, 0.84);
     bar.fillRect(0, 0, width, barH);
     bar.lineStyle(2, 0x1d4ed8, 0.45);
     bar.lineBetween(0, barH, width, barH);
 
-    // LEFT: Player Level Shield + Player Name + Real XP Progress Bar
+    // LEFT: Player Level Shield + Name + Real XP Progress Bar (aligned cleanly with Coin Bar)
     const playerLevel = storage.getPlayerLevel();
     const playerXp = storage.getPlayerXp();
     const xpNeeded = storage.getXpNeeded();
-    const xpBarX = 62;
-    const xpBarY = 70;
-    const xpBarW = 200;
-    const xpBarH = 28;
+    const shieldX = 46;
+    const xpBarX = 52;
+    const xpBarY = 64;
+    const xpBarW = 204;
+    const xpBarH = 30;
     const xpRatio = Math.max(0, Math.min(1, playerXp / Math.max(1, xpNeeded)));
 
     this.add
@@ -165,32 +167,34 @@ export class MainMenuScene extends Phaser.Scene {
       .setTint(0x132242)
       .setDepth(21);
 
-    const fillH = 24;
-    const fillScale = fillH / 48;
-    const fillDisplayW = Math.max(24, (xpBarW - 6) * xpRatio);
-    this.add
-      .nineslice(
-        xpBarX + 3,
-        xpBarY,
-        "guiSlider01FillBlue",
-        undefined,
-        fillDisplayW / fillScale,
-        48,
-        14,
-        15,
-        23,
-        25,
-      )
-      .setOrigin(0, 0.5)
-      .setScale(fillScale)
-      .setDepth(22);
+    if (playerXp > 0) {
+      const fillH = 24;
+      const fillScale = fillH / 48;
+      const fillDisplayW = Math.max(24, (xpBarW - 6) * xpRatio);
+      this.add
+        .nineslice(
+          xpBarX + 3,
+          xpBarY,
+          "guiSlider01FillBlue",
+          undefined,
+          fillDisplayW / fillScale,
+          48,
+          14,
+          15,
+          23,
+          25,
+        )
+        .setOrigin(0, 0.5)
+        .setScale(fillScale)
+        .setDepth(22);
+    }
 
     this.add
-      .image(44, 54, "guiIconLevelFrame")
-      .setDisplaySize(54, 66)
+      .image(shieldX, centerY + 2, "guiIconLevelBadge")
+      .setDisplaySize(56, 66)
       .setDepth(23);
     this.add
-      .text(44, 51, `${playerLevel}`, {
+      .text(shieldX, centerY - 3, `${playerLevel}`, {
         fontFamily: GUI_FONT,
         fontSize: "26px",
         color: "#ffffff",
@@ -201,9 +205,9 @@ export class MainMenuScene extends Phaser.Scene {
       .setDepth(24);
 
     this.playerNameText = this.add
-      .text(78, 36, storage.snapshot.playerName, {
+      .text(84, 32, storage.snapshot.playerName, {
         fontFamily: GUI_FONT,
-        fontSize: "21px",
+        fontSize: "20px",
         color: "#ffffff",
         stroke: "#050d1c",
         strokeThickness: 5,
@@ -212,7 +216,7 @@ export class MainMenuScene extends Phaser.Scene {
       .setDepth(23);
 
     this.add
-      .text(xpBarX + xpBarW / 2 + 6, xpBarY - 1, `${playerXp}/${xpNeeded}`, {
+      .text(xpBarX + xpBarW / 2 + 12, xpBarY - 1, `${playerXp}/${xpNeeded}`, {
         fontFamily: GUI_FONT,
         fontSize: "16px",
         color: "#ffffff",
@@ -222,11 +226,11 @@ export class MainMenuScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(23);
 
-    // RIGHT (before Settings): Coin Bar
-    const coinBarW = 192;
+    // RIGHT (before Settings): Coin Bar aligned with the header center axis
+    const coinBarW = 196;
     const coinBarH = 40;
     const coinBarX = width - 196;
-    const coinBarY = 52;
+    const coinBarY = centerY;
 
     const cbG = this.add.graphics().setDepth(21);
     cbG.fillStyle(0x26100a, 0.96);
@@ -235,7 +239,15 @@ export class MainMenuScene extends Phaser.Scene {
       coinBarY - coinBarH / 2,
       coinBarW,
       coinBarH,
-      9,
+      10,
+    );
+    cbG.lineStyle(2, 0x6b3a16, 0.85);
+    cbG.strokeRoundedRect(
+      coinBarX - coinBarW / 2,
+      coinBarY - coinBarH / 2,
+      coinBarW,
+      coinBarH,
+      10,
     );
 
     this.add
@@ -278,11 +290,11 @@ export class MainMenuScene extends Phaser.Scene {
       modal.showCoinsShop(() => this.refreshHud(), "coins");
     });
 
-    // FAR RIGHT: Flush-Right Settings Tab
+    // FAR RIGHT: Flush-Right Settings Tab aligned on centerY
     const setW = 70;
-    const setH = 68;
+    const setH = 66;
     const setX = width - setW / 2;
-    const setY = 52;
+    const setY = centerY;
     const settingsBtn = this.add.container(setX, setY).setDepth(23);
     const flushScale = setH / 132;
     const flushBg = this.add

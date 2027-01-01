@@ -1721,7 +1721,7 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const shieldX = barLeft - 14;
-    const shield = this.add.image(shieldX, y - 2, 'guiIconLevelFrame').setDisplaySize(68, 74);
+    const shield = this.add.image(shieldX, y, 'guiIconLevelBadge').setDisplaySize(66, 76);
     const shieldTxt = this.add
       .text(shieldX, y - 4, `${xpResult.oldLevel}`, {
         fontFamily: FONT,
