@@ -357,21 +357,39 @@ export class DevLayoutEditor {
     this.persistCurrentLayout(false);
   }
 
-  private persistCurrentLayout(showToast = true): void {
+  private async persistCurrentLayout(showToast = true, writeToSource = false): Promise<void> {
+    const statusEl = this.panel.querySelector('#dev-status') as HTMLElement | null;
     const mapNodes = this.targets.filter(t => t.isMapNode && t.mapChapterKey);
     if (mapNodes.length > 0 && mapNodes[0].mapChapterKey) {
       const chapterKey = mapNodes[0].mapChapterKey;
       const ordered = [...mapNodes].sort((a, b) => (a.mapPointIndex ?? 0) - (b.mapPointIndex ?? 0));
       const pts: Array<[number, number]> = ordered.map(n => [Math.round(n.obj.x), Math.round(n.obj.y)]);
       saveMapChapterPoints(chapterKey, pts);
+
+      if (writeToSource) {
+        try {
+          const res = await fetch('/__dev/save-map-chapters', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bgKey: chapterKey, points: pts }),
+          });
+          if (res.ok) {
+            if (statusEl) statusEl.textContent = '✓ Salvo no código (data/map-chapters.json)!';
+            return;
+          }
+        } catch {
+          // fallback message below
+        }
+        if (statusEl) statusEl.textContent = 'Salvo local (rode via npm run dev p/ gravar no arquivo)';
+        return;
+      }
     } else if (this.selected) {
       const sceneKey = this.getActiveScene()?.scene.key ?? 'Scene';
       const name = this.selected.obj.name || this.selected.label;
       saveDevElementPos(sceneKey, name, this.selected.obj.x, this.selected.obj.y);
     }
-    if (showToast) {
-      const statusEl = this.panel.querySelector('#dev-status') as HTMLElement | null;
-      if (statusEl) statusEl.textContent = '✓ Posições salvas localmente!';
+    if (showToast && statusEl) {
+      statusEl.textContent = '✓ Posições salvas localmente!';
     }
   }
 
@@ -435,7 +453,7 @@ export class DevLayoutEditor {
       }
 
       <div style="display:flex;flex-direction:column;gap:6px;">
-        <button id="dev-save-all" style="padding:8px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">💾 Salvar Posições</button>
+        <button id="dev-save-all" style="padding:8px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">💾 Salvar no Código</button>
         <button id="dev-copy-one" style="padding:7px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Copiar [X, Y] do Selecionado</button>
         ${
           hasMapNodes
@@ -491,7 +509,7 @@ export class DevLayoutEditor {
     });
 
     this.panel.querySelector('#dev-save-all')?.addEventListener('click', () => {
-      this.persistCurrentLayout(true);
+      void this.persistCurrentLayout(true, true);
     });
 
     this.panel.querySelector('#dev-reset-map')?.addEventListener('click', () => {

@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import mapChaptersData from '../../data/map-chapters.json';
 import type { AppContext } from '../appContext';
 import type { CanonicalMode } from '../services/storage';
 import {
@@ -55,56 +56,7 @@ interface MapChapterMeta {
   points: Array<[number, number]>;
 }
 
-const MAP_CHAPTERS: MapChapterMeta[] = [
-  {
-    bgKey: 'mapChapter1',
-    name: 'PRADO VERDE',
-    points: [
-      [425, 955], [295, 900], [450, 835], [535, 765], [425, 690],
-      [255, 600], [345, 465], [485, 355], [345, 275], [285, 200],
-    ],
-  },
-  {
-    bgKey: 'mapChapter2',
-    name: 'ILHA TROPICAL',
-    points: [
-      [270, 945], [385, 880], [510, 805], [545, 718], [475, 638],
-      [370, 550], [235, 468], [205, 375], [345, 295], [435, 215],
-    ],
-  },
-  {
-    bgKey: 'mapChapter3',
-    name: 'OÁSIS DOURADO',
-    points: [
-      [430, 945], [475, 860], [365, 780], [215, 700], [170, 608],
-      [175, 515], [250, 425], [395, 345], [465, 265], [380, 200],
-    ],
-  },
-  {
-    bgKey: 'mapChapter4',
-    name: 'PICOS NEVADOS',
-    points: [
-      [265, 945], [365, 870], [505, 792], [490, 708], [370, 618],
-      [220, 535], [275, 445], [410, 365], [435, 285], [335, 210],
-    ],
-  },
-  {
-    bgKey: 'mapChapter5',
-    name: 'FLORESTA MÁGICA',
-    points: [
-      [435, 945], [515, 860], [460, 772], [315, 702], [220, 618],
-      [315, 520], [475, 435], [485, 345], [305, 270], [255, 200],
-    ],
-  },
-  {
-    bgKey: 'mapChapter6',
-    name: 'VALE DOS CRISTAIS',
-    points: [
-      [240, 945], [345, 870], [505, 795], [515, 708], [395, 615],
-      [235, 525], [270, 435], [440, 355], [430, 265], [290, 200],
-    ],
-  },
-];
+const MAP_CHAPTERS: MapChapterMeta[] = mapChaptersData as MapChapterMeta[];
 
 /**
  * Dynamic full-stage Home / Lobby scene:
