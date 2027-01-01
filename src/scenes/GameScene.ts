@@ -24,9 +24,6 @@ import {
 
 const LOGICAL_W = 720;
 const BOARD_MAX_PX = 560;
-const BOARD_CENTER_Y = 528;
-const DECK_Y = 944;
-const POWER_Y = 1152;
 const HOLD_X = 600;
 const DRAG_VERTICAL_OFFSET = 130;
 const FONT = GUI_FONT;
@@ -49,6 +46,9 @@ export class GameScene extends Phaser.Scene {
   private cellSize = 73;
   private boardLeft = 68;
   private boardTop = 213;
+  private boardCenterY = 528;
+  private deckY = 944;
+  private powerY = 1152;
 
   private cellSprites: Array<Array<{ block: Phaser.GameObjects.Image | null; bonus: Phaser.GameObjects.Image | null }>> = [];
   private previewSprites: Phaser.GameObjects.Image[] = [];
@@ -105,7 +105,8 @@ export class GameScene extends Phaser.Scene {
     const { levels, storage, config } = this.ctx;
 
     const bgIndex = 1 + ((levelNumber - 1) % 5);
-    this.add.image(width / 2, height / 2, `bg${bgIndex}`).setDisplaySize(width, height);
+    const bgImg = this.add.image(width / 2, height / 2, `bg${bgIndex}`);
+    bgImg.setScale(Math.max(width / Math.max(1, bgImg.width), height / Math.max(1, bgImg.height)));
 
     const isGems = mode === 'GemsOut' || mode === 'Adventure';
     const levelDef = isGems ? levels.getLevelByNumber(levelNumber) : levels.getClassicLevel();
@@ -178,12 +179,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   private computeBoardMetrics(): void {
+    const h = this.scale.height;
+    this.powerY = h - 128;
+    this.deckY = this.powerY - 208;
+    const availTop = 224;
+    const availBottom = this.deckY - 94;
+    this.boardCenterY = Math.floor((availTop + availBottom) / 2);
+
     const maxDim = Math.max(this.session.board.rows, this.session.board.columns);
     this.cellSize = Math.floor(BOARD_MAX_PX / maxDim);
     const boardW = this.cellSize * this.session.board.columns;
     const boardH = this.cellSize * this.session.board.rows;
     this.boardLeft = Math.floor((LOGICAL_W - boardW) / 2);
-    this.boardTop = Math.floor(BOARD_CENTER_Y - boardH / 2);
+    this.boardTop = Math.floor(this.boardCenterY - boardH / 2);
   }
 
   private getModeTitle(): string {
@@ -385,14 +393,14 @@ export class GameScene extends Phaser.Scene {
     this.refreshModeIndicators();
 
     // Deck Tray backdrop (organizes the 3 piece slots visually)
-    createCasualCard(this, 272, DECK_Y, 476, 162, 22, 0x071738, 0x2563eb, 0.78);
+    createCasualCard(this, 272, this.deckY, 476, 162, 22, 0x071738, 0x2563eb, 0.78);
 
     // Bottom Power-Up Dock backdrop
     const pDock = this.add.graphics();
     pDock.fillStyle(0x061430, 0.85);
-    pDock.fillRoundedRect(24, POWER_Y - 64, LOGICAL_W - 48, 128, 24);
+    pDock.fillRoundedRect(24, this.powerY - 64, LOGICAL_W - 48, 128, 24);
     pDock.lineStyle(2, 0x2563eb, 0.75);
-    pDock.strokeRoundedRect(24, POWER_Y - 64, LOGICAL_W - 48, 128, 24);
+    pDock.strokeRoundedRect(24, this.powerY - 64, LOGICAL_W - 48, 128, 24);
   }
 
   private formatClock(seconds: number): string {
@@ -812,7 +820,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     const startX = originX ?? 126 + 2 * 156;
-    const startY = originY ?? POWER_Y - 14;
+    const startY = originY ?? this.powerY - 14;
 
     this.powerAnimBusy = true;
     this.clearTargetPowerMode();
@@ -897,7 +905,7 @@ export class GameScene extends Phaser.Scene {
       if (!shape) continue;
 
       const container = this.createShapeContainer(shape, miniSize);
-      container.setPosition(slotXs[i], DECK_Y);
+      container.setPosition(slotXs[i], this.deckY);
       container.setAlpha(this.session.canDeckSlotFit(i) ? 1 : 0.28);
 
       const hit = this.add.zone(0, 0, 142, 160).setInteractive({ useHandCursor: true });
@@ -913,7 +921,7 @@ export class GameScene extends Phaser.Scene {
     this.holdContainer?.destroy();
     this.holdHighlightRect = null;
     this.isHoveringHold = false;
-    const hc = this.add.container(HOLD_X, DECK_Y);
+    const hc = this.add.container(HOLD_X, this.deckY);
     const holdBg = createCasualCard(this, 0, 0, 138, 168, 22, 0x0b214d, 0x38bdf8, 0.94);
     const holdGlow = this.add.graphics();
     holdGlow.fillStyle(0x22c55e, 0.2);
@@ -973,7 +981,7 @@ export class GameScene extends Phaser.Scene {
       const count = storage.getPowerUpCount(p.id);
       const isActive = this.activeTargetPower === p.id;
 
-      const btn = this.add.container(x, POWER_Y);
+      const btn = this.add.container(x, this.powerY);
       const isBomb = p.id === 'bomb';
       const bg = isActive
         ? createGuiButton9Slice(this, 0, 0, 132, 104, 'guiBtnYellow')
@@ -1007,7 +1015,7 @@ export class GameScene extends Phaser.Scene {
       children.push(icon, label, badge, badgeTxt);
       btn.add(children);
 
-      const hit = this.add.zone(x, POWER_Y, 128, 108).setInteractive({ useHandCursor: true });
+      const hit = this.add.zone(x, this.powerY, 128, 108).setInteractive({ useHandCursor: true });
       if (p.id === 'bomb' || p.id === 'hammer') {
         const targetId = p.id;
         hit.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -1066,14 +1074,14 @@ export class GameScene extends Phaser.Scene {
       for (let i = 0; i < 3; i++) {
         const c = this.deckContainers[i];
         if (c && this.session.deck[i]) {
-          targets.push({ container: c, x: slotXs[i], y: DECK_Y });
+          targets.push({ container: c, x: slotXs[i], y: this.deckY });
         }
       }
       if (this.holdContainer && this.session.holdShape) {
         // Rotate only the held shape visual inside holdContainer (index 3 after holdBg, holdGlow, holdTitle)
         const heldVisual = this.holdContainer.list.find(obj => obj instanceof Phaser.GameObjects.Container);
         if (heldVisual instanceof Phaser.GameObjects.Container) {
-          targets.push({ container: heldVisual, x: HOLD_X, y: DECK_Y + 12 });
+          targets.push({ container: heldVisual, x: HOLD_X, y: this.deckY + 12 });
         }
       }
       if (targets.length === 0) return;
@@ -1102,7 +1110,7 @@ export class GameScene extends Phaser.Scene {
       const oldSlots = slotXs.map((x, i) => ({
         container: this.deckContainers[i],
         x,
-        y: DECK_Y,
+        y: this.deckY,
       }));
 
       playSwapDeckFx(
@@ -1118,7 +1126,7 @@ export class GameScene extends Phaser.Scene {
           return slotXs.map((x, i) => ({
             container: this.deckContainers[i],
             x,
-            y: DECK_Y,
+            y: this.deckY,
           }));
         },
         () => {
@@ -1151,7 +1159,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(70);
 
     const startX = pointer ? pointer.x : LOGICAL_W / 2;
-    const startY = pointer ? (this.draggingPower ? pointer.y - 75 : pointer.y) : BOARD_CENTER_Y;
+    const startY = pointer ? (this.draggingPower ? pointer.y - 75 : pointer.y) : this.boardCenterY;
     this.createPowerCursor(id, startX, startY);
     this.rebuildPowerBar();
   }
@@ -1270,7 +1278,7 @@ export class GameScene extends Phaser.Scene {
       this.isHoveringHold =
         this.draggingSource?.type === 'deck' &&
         Math.abs(pointer.x - HOLD_X) <= 70 &&
-        Math.abs(pointer.y - DECK_Y) <= 84;
+        Math.abs(pointer.y - this.deckY) <= 84;
     }
     this.holdHighlightRect?.setVisible(this.isHoveringHold);
   }
@@ -1395,12 +1403,12 @@ export class GameScene extends Phaser.Scene {
         this.boardOutline.setVisible(true);
         this.spawnFloatingText(
           LOGICAL_W / 2,
-          BOARD_CENTER_Y - 40,
+          this.boardCenterY - 40,
           `COMBO x${result.combo}!  +${result.pointsAwarded}`,
           '#ffd54f',
         );
       } else {
-        this.spawnFloatingText(LOGICAL_W / 2, BOARD_CENTER_Y - 40, `+${result.pointsAwarded}`, '#4cd964');
+        this.spawnFloatingText(LOGICAL_W / 2, this.boardCenterY - 40, `+${result.pointsAwarded}`, '#4cd964');
       }
     } else {
       this.boardOutline.setVisible(this.session.scoreTracker.combo > 1);
@@ -1478,7 +1486,8 @@ export class GameScene extends Phaser.Scene {
     this.ctx.audio.playSfx('bannerIn');
 
     const root = this.add.container(0, 0).setDepth(100);
-    const dim = this.add.rectangle(LOGICAL_W / 2, 640, LOGICAL_W, 1280, 0x060a16, 0.78).setInteractive();
+    const h = this.scale.height;
+    const dim = this.add.rectangle(LOGICAL_W / 2, h / 2, LOGICAL_W, h, 0x060a16, 0.78).setInteractive();
     const card = this.add.nineslice(LOGICAL_W / 2, 620, 'guiPopupNavy', undefined, 550, height, 26, 26, 25, 39);
     const ribbon = createGuiRibbon9Slice(this, LOGICAL_W / 2, 620 - height / 2 + 10, 400, 70);
 
@@ -1868,7 +1877,8 @@ export class GameScene extends Phaser.Scene {
     const root = this.add.container(0, 0).setDepth(100);
     this.popupContainer = root;
 
-    const dim = this.add.rectangle(LOGICAL_W / 2, 640, LOGICAL_W, 1280, 0x050a18, 0.86).setInteractive();
+    const h = this.scale.height;
+    const dim = this.add.rectangle(LOGICAL_W / 2, h / 2, LOGICAL_W, h, 0x050a18, 0.86).setInteractive();
     root.add(dim);
 
     // Top Orange Ribbon with stars on both ends (Reference Image 1)
@@ -2008,9 +2018,11 @@ export class GameScene extends Phaser.Scene {
       ease: 'Cubic.easeOut',
     });
 
-    // Two-tone royal navy backdrop matching Reference Image 2
+    // Two-tone royal navy backdrop matching Reference Image 2 (covers any dynamic height)
+    const h = this.scale.height;
     const topBg = this.add.rectangle(LOGICAL_W / 2, 410, LOGICAL_W, 820, 0x0c3470, 0.98).setInteractive();
-    const bottomBg = this.add.rectangle(LOGICAL_W / 2, 1020, LOGICAL_W, 520, 0x071a3b, 0.99);
+    const bottomH = Math.max(520, h - 760);
+    const bottomBg = this.add.rectangle(LOGICAL_W / 2, 760 + bottomH / 2, LOGICAL_W, bottomH, 0x071a3b, 0.99);
     const dividerLine = this.add.rectangle(LOGICAL_W / 2, 760, LOGICAL_W, 4, 0x1d4ed8, 0.55);
 
     // Rotating cyan-blue light burst blooming behind shield

@@ -94,10 +94,13 @@ export class MainMenuScene extends Phaser.Scene {
       Math.max(0, storage.getUnlockedLevel() - 1) / 10,
     );
 
-    // Dynamic full-screen background per mode
-    this.bgImage = this.add
-      .image(width / 2, height / 2, MODES[this.selectedIndex].bgKey)
-      .setDisplaySize(width, height);
+    // Dynamic full-screen cover background per mode
+    this.bgImage = this.add.image(
+      width / 2,
+      height / 2,
+      MODES[this.selectedIndex].bgKey,
+    );
+    this.setCoverBg(MODES[this.selectedIndex].bgKey);
 
     // Dynamic center stage (Pedestal or Level Trail)
     this.stageContainer = this.add.container(0, 0);
@@ -108,8 +111,8 @@ export class MainMenuScene extends Phaser.Scene {
     // Side Shortcut Stacks (3 left, 3 right)
     this.createSideShortcuts(width);
 
-    // Prominent Hero Play Button positioned lower with clean clearance above bottom tabs
-    this.createPlayButton(width / 2, 1042);
+    // Prominent Hero Play Button anchored cleanly above bottom tabs on any screen height
+    this.createPlayButton(width / 2, height - 238);
 
     // Full-width 3-tab Bottom Bar
     this.selectorContainer = this.add.container(0, 0);
@@ -445,16 +448,24 @@ export class MainMenuScene extends Phaser.Scene {
     });
   }
 
+  /** Uniformly scales the full-screen background to cover any portrait aspect ratio without bars or distortion. */
+  private setCoverBg(key: string, tint = 0xffffff): void {
+    const { width, height } = this.scale;
+    this.bgImage.setTexture(key).setPosition(width / 2, height / 2);
+    const texW = Math.max(1, this.bgImage.width);
+    const texH = Math.max(1, this.bgImage.height);
+    const coverScale = Math.max(width / texW, height / texH);
+    this.bgImage.setScale(coverScale);
+    if (tint === 0xffffff) this.bgImage.clearTint();
+    else this.bgImage.setTint(tint);
+  }
+
   /** Renders the full-screen themed stage for the active mode (Pedestal or Interactive Level Trail). */
   private renderModeStage(): void {
     this.stageContainer.removeAll(true);
     const mode = MODES[this.selectedIndex];
-    const { width, height } = this.scale;
 
-    this.bgImage
-      .setTexture(mode.bgKey)
-      .setDisplaySize(width, height)
-      .setTint(mode.bgTint);
+    this.setCoverBg(mode.bgKey, mode.bgTint);
 
     if (mode.id === "GemsOut") {
       this.renderGemsOutTrailStage();
@@ -471,8 +482,9 @@ export class MainMenuScene extends Phaser.Scene {
   private renderPedestalStage(mode: ModeMeta): void {
     const { width, height } = this.scale;
     const cx = width / 2;
-    const pedY = 795;
-    const heroY = 590;
+    const offsetY = (height - 1280) * 0.5;
+    const pedY = 795 + offsetY;
+    const heroY = 590 + offsetY;
     const best = this.ctx.storage.getBestScore(mode.id);
 
     // 0. Vibrant custom gradient backdrop for Time Attack (vivid magenta-crimson to fiery orange)
@@ -518,21 +530,22 @@ export class MainMenuScene extends Phaser.Scene {
       [498, 412, 26, -28, 22, 2050],
     ];
     organicParticles.forEach(([px, py, size, angle, deltaY, dur], idx) => {
+      const yPos = py + offsetY;
       const p =
         mode.id === "StarHunter"
           ? this.add
-              .image(px, py, "guiIconStarOn")
+              .image(px, yPos, "guiIconStarOn")
               .setDisplaySize(size, size)
               .setAlpha(0.72)
               .setAngle(angle)
           : this.add
-              .image(px, py, `block_${1 + (idx % 6)}`)
+              .image(px, yPos, `block_${1 + (idx % 6)}`)
               .setDisplaySize(size, size)
               .setAlpha(0.58)
               .setAngle(angle);
       this.tweens.add({
         targets: p,
-        y: py - deltaY,
+        y: yPos - deltaY,
         angle: angle + (idx % 2 === 0 ? 14 : -14),
         alpha: 0.92,
         duration: dur,
@@ -632,7 +645,7 @@ export class MainMenuScene extends Phaser.Scene {
 
     // Goal description tucked cleanly right above the Play button
     const goalTxt = this.add
-      .text(cx, 958, mode.goal, {
+      .text(cx, height - 322, mode.goal, {
         fontFamily: GUI_FONT,
         fontSize: "21px",
         color: "#ffffff",
@@ -657,10 +670,7 @@ export class MainMenuScene extends Phaser.Scene {
     );
 
     const biome = MAP_CHAPTERS[this.mapChapterIndex % MAP_CHAPTERS.length];
-    this.bgImage
-      .setTexture(biome.bgKey)
-      .setDisplaySize(width, height)
-      .clearTint();
+    this.setCoverBg(biome.bgKey);
 
     // Chapter Header pill (shows current chapter & biome name)
     const chapY = 148;
@@ -684,7 +694,7 @@ export class MainMenuScene extends Phaser.Scene {
     // Dedicated vertical Map Navigation buttons (Up = next chapter above, Down = previous chapter below)
     const navX = width - 56;
     if (this.mapChapterIndex < totalChapters - 1) {
-      const upY = 835;
+      const upY = height - 445;
       const upBtn = this.add.container(navX, upY);
       const upBg = createCasualCard(
         this,
@@ -732,7 +742,7 @@ export class MainMenuScene extends Phaser.Scene {
     }
 
     if (this.mapChapterIndex > 0) {
-      const downY = 925;
+      const downY = height - 355;
       const downBtn = this.add.container(navX, downY);
       const downBg = createCasualCard(
         this,
@@ -779,10 +789,17 @@ export class MainMenuScene extends Phaser.Scene {
       this.stageContainer.add([downBtn, downHit]);
     }
 
-    // 10 level stone nodes grouped in individual named Containers so DevLayoutEditor can move & save each node
+    // 10 level stone nodes mapped proportionally onto the cover-scaled biome road
     const baseLevel = this.mapChapterIndex * 10 + 1;
     const activePoints = loadMapChapterPoints(biome.bgKey, biome.points);
-    activePoints.forEach(([x, y], i) => {
+    const mapCoverRatio = Math.max(1, height / 1280);
+    activePoints.forEach(([rawX, rawY], i) => {
+      const x = Phaser.Math.Clamp(
+        width / 2 + (rawX - 360) * mapCoverRatio,
+        54,
+        width - 54,
+      );
+      const y = height / 2 + (rawY - 640) * mapCoverRatio;
       const lvl = baseLevel + i;
       if (lvl > maxLevels) return;
 

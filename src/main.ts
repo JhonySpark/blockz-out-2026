@@ -6,7 +6,7 @@ import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { MainMenuScene } from './scenes/MainMenuScene';
 import { MapScene } from './scenes/MapScene';
-import { initPwaAndMobileViewport } from './services/pwa';
+import { computeResponsiveHeight, initPwaAndMobileViewport } from './services/pwa';
 import { DevLayoutEditor } from './ui/DevLayoutEditor';
 
 const overlayRoot = document.getElementById('ui-overlay');
@@ -22,7 +22,7 @@ const game = new Phaser.Game({
   parent: 'game-shell',
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
   width: 720,
-  height: 1280,
+  height: computeResponsiveHeight(),
   backgroundColor: '#061b40',
   pixelArt: false,
   scale: {

@@ -52,8 +52,28 @@ export async function requestMobileFullscreen(): Promise<void> {
 }
 
 /**
+ * Computes responsive logical game height for fixed logical width (720px).
+ * On tall mobile portrait screens (e.g. iPhone 9:19.5, Android 9:20), expands height
+ * up to 1680px so the game fills 100% of the screen edge-to-edge with zero letterboxing.
+ * On desktop / 9:16 screens, keeps the classic 720x1280 frame.
+ */
+export function computeResponsiveHeight(): number {
+  if (typeof window === 'undefined') return 1280;
+  const vv = window.visualViewport;
+  const w = vv ? vv.width : window.innerWidth;
+  const h = vv ? vv.height : window.innerHeight;
+  if (w <= 0 || h <= 0) return 1280;
+  const aspect = h / w;
+  if (aspect > 1280 / 720) {
+    return Math.min(1680, Math.max(1280, Math.round(720 * aspect)));
+  }
+  return 1280;
+}
+
+/**
  * Registers the PWA Service Worker, keeps Phaser Scale synced with mobile dynamic
- * toolbars (`visualViewport`), and enters fullscreen on the first tap on mobile browsers.
+ * toolbars (`visualViewport`) using responsive logical height, and enters fullscreen
+ * on the first tap on mobile browsers.
  */
 export function initPwaAndMobileViewport(game: Phaser.Game): void {
   // 1. Register Service Worker for installable PWA support
@@ -80,6 +100,14 @@ export function initPwaAndMobileViewport(game: Phaser.Game): void {
     if (shell && vv) {
       shell.style.height = `${Math.round(vv.height)}px`;
       shell.style.width = `${Math.round(vv.width)}px`;
+    }
+    const targetH = computeResponsiveHeight();
+    if (Math.abs(game.scale.height - targetH) >= 8) {
+      game.scale.setGameSize(720, targetH);
+      const active = game.scene.getScenes(true)[0];
+      if (active && active.scene.key !== 'Game') {
+        active.scene.restart();
+      }
     }
     game.scale.refresh();
   };
