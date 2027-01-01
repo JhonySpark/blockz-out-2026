@@ -25,9 +25,9 @@ const MODES: ModeMeta[] = [
     id: "TimeAttack",
     title: "TIME ATTACK",
     goal: "Corra contra o tempo • +4s por linha!",
-    bgKey: "bg4",
-    bgTint: 0xffb36b,
-    accentHex: 0xf97316,
+    bgKey: "mainBg",
+    bgTint: 0xffffff,
+    accentHex: 0xff6b2b,
     icon: "guiIconHourglass",
   },
   {
@@ -457,17 +457,37 @@ export class MainMenuScene extends Phaser.Scene {
 
   /** Pedestal showcase stage for Time Attack (Hourglass) and Star Hunter (Star) with clean vertical rhythm. */
   private renderPedestalStage(mode: ModeMeta): void {
-    const cx = this.scale.width / 2;
+    const { width, height } = this.scale;
+    const cx = width / 2;
     const pedY = 795;
     const heroY = 590;
     const best = this.ctx.storage.getBestScore(mode.id);
+
+    // 0. Vibrant custom gradient backdrop for Time Attack (vivid magenta-crimson to fiery orange)
+    if (mode.id === "TimeAttack") {
+      const gradG = this.add.graphics();
+      gradG.fillGradientStyle(0x5b127d, 0x5b127d, 0xd9264e, 0xd9264e, 1);
+      gradG.fillRect(0, 0, width, height * 0.56);
+      gradG.fillGradientStyle(0xd9264e, 0xd9264e, 0xff6b2b, 0xff6b2b, 1);
+      gradG.fillRect(0, height * 0.56, width, height * 0.44);
+      this.stageContainer.add(gradG);
+
+      const heroGlow = this.add
+        .image(cx, heroY, "fxGlow")
+        .setDisplaySize(640, 640)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0xffae19)
+        .setAlpha(0.5);
+      this.stageContainer.add(heroGlow);
+    }
 
     // 1. Rotating sunbeams / energy rays centered on hero
     const rays = this.add
       .image(cx, heroY, "rays")
       .setScale(1.45)
-      .setAlpha(0.26)
-      .setTint(mode.accentHex);
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(mode.id === "TimeAttack" ? 0.24 : 0.26)
+      .setTint(mode.id === "TimeAttack" ? 0xffc83d : mode.accentHex);
     this.tweens.add({ targets: rays, angle: 360, duration: 22000, repeat: -1 });
     this.stageContainer.add(rays);
 
