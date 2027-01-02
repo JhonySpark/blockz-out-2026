@@ -1,62 +1,44 @@
-# GDD — Economia, Bônus Diário, Lucky Spin e Loja
+# GDD — Economia, Bônus Diário, Lucky Spin, Level Up e Loja
 
-**Arquivos de referência:** [ModalManager.ts](file:///e:/Develop/GAME_DEV/Blockz Out/new-blockzout/src/ui/ModalManager.ts), [storage.ts](file:///e:/Develop/GAME_DEV/Blockz Out/new-blockzout/src/services/storage.ts), [config.json](file:///e:/Develop/GAME_DEV/Blockz Out/new-blockzout/data/config.json)
+**Arquivos de referência:** [ModalManager.ts](file:///e:/Develop/GAME_DEV/Blockz%20Out/new-blockzout/src/ui/ModalManager.ts), [storage.ts](file:///e:/Develop/GAME_DEV/Blockz%20Out/new-blockzout/src/services/storage.ts), [progression.ts](file:///e:/Develop/GAME_DEV/Blockz%20Out/new-blockzout/src/game/progression.ts), [config.json](file:///e:/Develop/GAME_DEV/Blockz%20Out/new-blockzout/data/config.json)
 
 ## 1. Overview
-O meta-jogo de **Blockz Out** gira em torno da moeda única **Coins**, utilizada para reviver partidas perdidas (`continuePrice = 15`) e girar a roleta **Lucky Spin** (`spinCost = 10`), com fontes de obtenção via **Bônus Diário**, **Giro Grátis Diário** e **Loja de Moedas**.
+A economia de **Blockz Out** é desenhada com **escassez estratégica de Power-Ups** para preservar a tensão do gameplay, valorizar **BZ Coins** e sustentar monetização (anúncios premiados e IAPs). Power-ups são recursos raros e de alto impacto, nunca entregues em excesso.
 
 ## 2. Player Fantasy
-O jogador é recompensado por retornar diariamente com prêmios crescentes, sente a empolgação de girar uma roleta diária gratuita e tem acesso rápido a moedas adicionais caso queira continuar uma partida promissora.
+Cada Power-Up (especialmente **Martelinho** e **Giga-Bomba**) parece um trunfo precioso guardado para momentos críticos. Ganhar moedas ao vencer fases, subir de nível ou completar 7 dias no Bônus Diário traz sensação real de conquista.
 
 ## 3. Detailed Rules
-- **Saldo Inicial e Persistência (`StorageService`):**
-  - Todo novo jogador inicia com `startingCoins = 10`.
-  - Todos os dados são salvos em JSON sob a chave `blockz_out_save_v1` no `localStorage`, com fallback automático para `Map<string, string>` em memória caso o storage do navegador esteja bloqueado.
-- **Bônus Diário (`showDailyBonus`):**
-  - Ciclo de `6` dias com recompensas crescentes: `[2, 10, 20, 30, 40, 80]` moedas.
-  - Compara `todayIso` (`YYYY-MM-DD`) com `dailyBonus.lastClaimDate`.
-  - Quando resgatável, abre automaticamente uma vez por sessão na `MainMenuScene` (após `400ms`).
-  - Ao resgatar, soma a recompensa do dia atual e avança `streakIndex = (streakIndex + 1) % 6`.
-- **Roleta da Sorte (`showLuckySpin`):**
-  - Grade visual com `6` fatias de recompensa: `[1, 20, 2, 3, 10, 6]` moedas.
-  - O primeiro giro do dia (`lastFreeSpinDate !== todayIso`) é **gratuito** (`FREESPIN`).
-  - Giros subsequentes no mesmo dia custam `spinCost = 10` moedas.
-  - Animação sequencial percorre `12 + winIdx` passos a cada `85ms` até destacar a fatia sorteada e creditar o prêmio.
-- **Loja de Moedas (`showCoinsShop`):**
-  - Acessível pela pílula de moedas no topo, pelo ícone de loja no Menu Principal ou ao tentar reviver sem saldo suficiente.
-  - Oferece 4 pacotes (em modo demo):
-    1. Gratuito / Anúncio: `+2` moedas (`coinsForAd = 2`).
-    2. Demo `$0.99`: `+50` moedas.
-    3. Demo `$2.99`: `+150` moedas.
-    4. Demo `$7.99`: `+500` moedas.
-- **Configurações (`showSettings`):**
-  - Controles DOM para `SOUNDS` (SFX), `MUSIC` (BGM em loop com volume `0.35`), `VIBRATION` (`Navigator.vibrate`), seleção de idioma (`en`, `es`, `pt`) e atalho direto para o **Level Editor**.
+- **Saldo e Inventário Inicial (`StorageService`, schema v4):**
+  - Todo novo jogador inicia com `startingCoins = 30` BZ Coins.
+  - Inventário inicial enxuto: **`1×` de cada Power-Up** (`rotate: 1, swap: 1, bomb: 1, hammer: 1`) apenas como amostra tática.
+- **Preços dos Power-Ups (Loja de Itens, 1-tap):**
+  - **Gira-Peça (`rotate`)**: `40 BZ`
+  - **Troca-Peça (`swap`)**: `50 BZ`
+  - **Martelinho (`hammer`)**: `75 BZ`
+  - **Giga-Bomba (`bomb`)**: `100 BZ`
+- **Revive / Continuar (`continuePrice`):**
+  - Custa **`60 BZ`** na tela `FIM DE JOGO?` (requer ~2 a 3 vitórias no Gems Out para custear um revive).
+- **Recompensas por Partida (`progression.ts`):**
+  - **Gems Out (Vitória):** `8 + stars * 4 + min(10, floor(score / 40))` BZ Coins (`12–30 BZ` por fase) e `35 + stars * 20 + min(30, floor(score / 15))` XP.
+  - **Time Attack / Star Hunter / Derrota:** `clamp(floor(score / 45), 3, 20)` BZ Coins e `clamp(floor(score / 8) + moveCount * 2, 12, 95)` XP.
+- **Recompensas de Level Up (`getRewardsForPlayerLevel`):**
+  - **Níveis normais:** `min(120, 25 + newLevel * 10)` BZ Coins + **`1×` item tático** (`Gira-Peça` nos ímpares, `Troca-Peça` nos pares).
+  - **Marcos a cada 5 níveis (Nv 5, 15, 25...):** `min(180, 65 + newLevel * 10)` BZ Coins + **`1× Martelinho`**.
+  - **Marcos a cada 10 níveis (Nv 10, 20, 30...):** `min(250, 100 + newLevel * 10)` BZ Coins + **`1× Giga-Bomba`**.
+- **Bônus Diário (`showDailyBonus` — 7 dias):**
+  - Dia 1: `15 BZ` | Dia 2: `25 BZ` | Dia 3: `1× Gira-Peça` | Dia 4: `40 BZ` | Dia 5: `1× Troca-Peça` | Dia 6: `60 BZ` | Dia 7 (**Baú Especial**): `100 BZ + 1× Giga-Bomba + 1× Martelinho`.
+- **Lucky Spin (`showLuckySpin` — 8 fatias):**
+  - 1 giro grátis a cada `4h` (`luckySpinCooldownMs = 14400000`), opção de girar assistindo anúncio ou pagando `spinCost = 50 BZ`.
+  - Fatias equiprováveis: `[15 BZ, 25 BZ, 1× Girar, 40 BZ, 120 BZ, 20 BZ, 1× Trocar, 1× Martelinho]`.
+  - **EV em moedas puras:** `27,5 BZ` (< `50 BZ` — elimina qualquer possibilidade de loop infinito).
+  - **EV total (moedas + itens):** `48,1 BZ` (< `50 BZ` — emocionante sem quebrar a economia).
+- **Loja de BZ Coins (`showCoinsShop`):**
+  - Anúncio grátis (`+15 BZ`), 5 pacotes escalonados (`100` a `5000 BZ` com descontos progressivos até `-50%`), pacotes promocionais e remoção de anúncios (`noAds`).
 
-## 4. Formulas
-- **Avanço de dia no Bônus Diário:**
-  $$\text{streakIndex}_{\text{next}} = (\text{streakIndex} + 1) \bmod |\text{dailyBonusRewards}|$$
-- **Segurança de saldo:**
-  $$\text{coins}_{\text{after}} = \max(0, \text{coins} + \Delta)$$
-  `consumeCoins(amount)` retorna `false` se `coins < amount`, impedindo saldo negativo.
-
-## 5. Edge Cases
-- **Storage corrompido ou indisponível:** `StorageService.load()` captura erros de `JSON.parse` e mantém valores padrão; ausência de `localStorage` ativa o `memoryFallback` transparentemente.
-- **Tentativa de giro sem moedas:** Se não for giro grátis e `consumeCoins(10)` falhar, exibe `"Not enough coins!"` sem descontar saldo nem iniciar a roleta.
-- **Revive sem moedas:** Clicar em `CONTINUE (15 Coins)` na tela `ALMOST` com saldo `< 15` abre automaticamente a `Coins Shop`.
-
-## 6. Dependencies
-- [AppContext](file:///e:/Develop/GAME_DEV/Blockz Out/new-blockzout/src/appContext.ts) (`todayIso`, `config`)
-- [AudioService](file:///e:/Develop/GAME_DEV/Blockz Out/new-blockzout/src/services/audio.ts) (`coins`, `spinBonus`, `bannerIn`, `bannerOut`)
-- [I18nService](file:///e:/Develop/GAME_DEV/Blockz Out/new-blockzout/src/services/i18n.ts)
-
-## 7. Tuning Knobs
-- `config.startingCoins`: `10`
-- `config.coinsForAd`: `2`
-- `config.spinCost`: `10`
-- `config.dailyBonusRewards`: `[2, 10, 20, 30, 40, 80]`
-- `config.spinRewards`: `[1, 20, 2, 3, 10, 6]`
-
-## 8. Acceptance Criteria
-- Novo jogador inicia com `10` moedas e pode resgatar o Dia 1 do Bônus Diário (`+2` moedas) uma vez por data ISO.
-- O primeiro Lucky Spin do dia não consome moedas; o segundo consome `10` moedas.
-- Alternar idioma em Settings atualiza imediatamente a UI e persiste em `blockz_out_save_v1`.
+## 4. Tuning Knobs (`data/config.json`)
+- `startingCoins`: `30`
+- `coinsForAd`: `15`
+- `continuePrice`: `60`
+- `spinCost`: `50`
+- `powerUpPrices`: `{ rotate: 40, swap: 50, hammer: 75, bomb: 100 }`

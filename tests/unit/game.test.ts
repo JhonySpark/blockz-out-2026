@@ -130,9 +130,13 @@ describe('GameSession', () => {
 });
 
 describe('Unity Converted Data & LevelRepository', () => {
-  it('loads all 120 Unity levels and 16 shapes', () => {
+  it('loads all 120 Unity levels and 16 shapes with valid targets', () => {
     expect(levels.length).toBe(120);
     expect(shapes.length).toBe(16);
+    for (const lvl of levels) {
+      expect(lvl.targets.length).toBeGreaterThan(0);
+      expect(lvl.targets.reduce((a, b) => a + b.amount, 0)).toBeGreaterThan(0);
+    }
   });
 
   it('generates symmetrical procedural levels with no pre-filled lines', () => {
@@ -229,7 +233,7 @@ describe('Hold, Power-ups & New Modes', () => {
       config,
       rng: makeRng(5),
     });
-    sh.scoreTracker.score = 260;
+    sh.scoreTracker.score = 320;
     expect(sh.getStarProgress().stars).toBe(2);
   });
 

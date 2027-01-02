@@ -525,18 +525,18 @@ export class ModalManager {
     }
 
     const dailyRewards: DailyRewardDef[] = [
-      { label: '50 BZ', icon: SPRITE_URLS.guiIconGold0, coins: 50 },
-      { label: 'Girar ×2', icon: SPRITE_URLS.guiPictoRefresh, coins: 0, items: { rotate: 2 } },
-      { label: '100 BZ', icon: SPRITE_URLS.guiIconGold1, coins: 100 },
-      { label: 'Trocar ×2', icon: SPRITE_URLS.guiIconEnergy, coins: 0, items: { swap: 2 } },
-      { label: 'Martelo ×2', icon: SPRITE_URLS.guiIconHammer, coins: 0, items: { hammer: 2 } },
-      { label: 'Bomba ×2', icon: SPRITE_URLS.guiIconBomb, coins: 0, items: { bomb: 2 } },
+      { label: '15 BZ', icon: SPRITE_URLS.guiIconGold0, coins: 15 },
+      { label: '25 BZ', icon: SPRITE_URLS.guiIconGold0, coins: 25 },
+      { label: 'Girar ×1', icon: SPRITE_URLS.guiPictoRefresh, coins: 0, items: { rotate: 1 } },
+      { label: '40 BZ', icon: SPRITE_URLS.guiIconGold1, coins: 40 },
+      { label: 'Trocar ×1', icon: SPRITE_URLS.guiIconEnergy, coins: 0, items: { swap: 1 } },
+      { label: '60 BZ', icon: SPRITE_URLS.guiIconGold1, coins: 60 },
       {
         label: 'Baú Especial',
-        subtitle: '+300 BZ + 2× de cada Poder!',
+        subtitle: '+100 BZ + 1× Bomba + 1× Martelo!',
         icon: SPRITE_URLS.guiIconChestGold,
-        coins: 300,
-        items: { rotate: 2, swap: 2, bomb: 2, hammer: 2 },
+        coins: 100,
+        items: { bomb: 1, hammer: 1 },
       },
     ];
 
@@ -641,15 +641,16 @@ export class ModalManager {
       powerId?: PowerUpId;
     }
 
+    // Balanced 8-slice wheel: cash EV = 27.5 BZ, total EV = 48.1 BZ < spinCost (50 BZ) — no infinite loop!
     const prizes: WheelPrize[] = [
-      { label: '100', icon: SPRITE_URLS.guiIconGold, type: 'coins', amount: 100 },
-      { label: '2', icon: SPRITE_URLS.guiPictoRefresh, type: 'power', amount: 2, powerId: 'rotate' },
-      { label: '1', icon: SPRITE_URLS.guiIconBomb, type: 'power', amount: 1, powerId: 'bomb' },
-      { label: '50', icon: SPRITE_URLS.guiIconGold, type: 'coins', amount: 50 },
-      { label: '200', icon: SPRITE_URLS.guiIconGold1, type: 'coins', amount: 200 },
-      { label: '2', icon: SPRITE_URLS.guiIconHammer, type: 'power', amount: 2, powerId: 'hammer' },
-      { label: '2', icon: SPRITE_URLS.guiIconEnergy, type: 'power', amount: 2, powerId: 'swap' },
-      { label: '30', icon: SPRITE_URLS.guiIconGold, type: 'coins', amount: 30 },
+      { label: '15', icon: SPRITE_URLS.guiIconGold, type: 'coins', amount: 15 },
+      { label: '25', icon: SPRITE_URLS.guiIconGold, type: 'coins', amount: 25 },
+      { label: '1', icon: SPRITE_URLS.guiPictoRefresh, type: 'power', amount: 1, powerId: 'rotate' },
+      { label: '40', icon: SPRITE_URLS.guiIconGold, type: 'coins', amount: 40 },
+      { label: '120', icon: SPRITE_URLS.guiIconGold1, type: 'coins', amount: 120 },
+      { label: '20', icon: SPRITE_URLS.guiIconGold, type: 'coins', amount: 20 },
+      { label: '1', icon: SPRITE_URLS.guiIconEnergy, type: 'power', amount: 1, powerId: 'swap' },
+      { label: '1', icon: SPRITE_URLS.guiIconHammer, type: 'power', amount: 1, powerId: 'hammer' },
     ];
 
     const sliceNodes = prizes

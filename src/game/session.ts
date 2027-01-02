@@ -220,7 +220,9 @@ export class GameSession {
     const collectedBonuses = this.processClearedCells(clearedCells, points);
 
     if (this.mode === 'TimeAttack' && linesCleared > 0) {
-      this.timeRemaining += linesCleared * (this.config.timeAttackBonusPerLine ?? 4);
+      const maxTime = this.config.timeAttackSeconds ?? 90;
+      const bonus = linesCleared * (this.config.timeAttackBonusPerLine ?? 3);
+      this.timeRemaining = Math.min(maxTime, this.timeRemaining + bonus);
     }
 
     if (this.deck.every(s => s === null)) {

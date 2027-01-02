@@ -68,7 +68,7 @@ export class StorageService {
 
   private createDefault(startingCoins: number): PlayerSaveData {
     return {
-      version: 3,
+      version: 4,
       playerName: 'Jogador',
       googleConnected: false,
       coins: startingCoins,
@@ -84,10 +84,10 @@ export class StorageService {
       starsTotal: 0,
       levelStars: {},
       inventory: {
-        rotate: 20,
-        swap: 20,
-        bomb: 20,
-        hammer: 20,
+        rotate: 1,
+        swap: 1,
+        bomb: 1,
+        hammer: 1,
       },
       unlockedLevel: 1,
       completedLevelTypes: {},
@@ -142,13 +142,9 @@ export class StorageService {
         inventory: { ...this.data.inventory, ...(parsed.inventory ?? {}) },
         dailyBonus: { ...this.data.dailyBonus, ...(parsed.dailyBonus ?? {}) },
       };
-      // One-time migration to v3: boost existing player inventory to at least 20 of each item
-      if ((parsed.version ?? 1) < 3) {
-        this.data.inventory.rotate = Math.max(20, this.data.inventory.rotate ?? 0);
-        this.data.inventory.swap = Math.max(20, this.data.inventory.swap ?? 0);
-        this.data.inventory.bomb = Math.max(20, this.data.inventory.bomb ?? 0);
-        this.data.inventory.hammer = Math.max(20, this.data.inventory.hammer ?? 0);
-        this.data.version = 3;
+      // Migration to v4: normalize schema version without inflating inventory
+      if ((parsed.version ?? 1) < 4) {
+        this.data.version = 4;
         this.save();
       }
     } catch {

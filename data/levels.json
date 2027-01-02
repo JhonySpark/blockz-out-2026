@@ -5458,7 +5458,18 @@
     "rows": 8,
     "columns": 8,
     "levelType": "CollectItems",
-    "targets": [],
+    "targets": [
+      {
+        "type": "bonus",
+        "bonusItemId": 0,
+        "amount": 6
+      },
+      {
+        "type": "bonus",
+        "bonusItemId": 1,
+        "amount": 6
+      }
+    ],
     "grid": [
       {
         "cells": [
