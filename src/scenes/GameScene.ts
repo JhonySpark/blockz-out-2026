@@ -95,7 +95,7 @@ export class GameScene extends Phaser.Scene {
   private targetTextNodes: Map<string, Phaser.GameObjects.Text> = new Map();
   private targetContainer!: Phaser.GameObjects.Container;
   private powerBarContainer!: Phaser.GameObjects.Container;
-  private boardOutline!: Phaser.GameObjects.Image;
+  private boardOutline!: Phaser.GameObjects.Graphics;
 
   private popupContainer: Phaser.GameObjects.Container | null = null;
   private countdownTimer: Phaser.Time.TimerEvent | null = null;
@@ -578,10 +578,16 @@ export class GameScene extends Phaser.Scene {
       39,
     );
 
-    this.boardOutline = this.add
-      .image(this.boardLeft + boardW / 2, this.boardTop + boardH / 2, 'fieldOutline')
-      .setDisplaySize(boardW + pad * 2 + 18, boardH + pad * 2 + 18)
-      .setVisible(false);
+    // Clean golden outer combo glow around the board frame (never leaks white lines between cells)
+    this.boardOutline = this.add.graphics().setDepth(2).setVisible(false);
+    const frameW = boardW + pad * 2;
+    const frameH = boardH + pad * 2 + 8;
+    const fx = this.boardLeft - pad;
+    const fy = this.boardTop - pad;
+    this.boardOutline.lineStyle(10, 0xffd54f, 0.35);
+    this.boardOutline.strokeRoundedRect(fx - 4, fy - 4, frameW + 8, frameH + 8, 26);
+    this.boardOutline.lineStyle(4, 0xffe066, 0.95);
+    this.boardOutline.strokeRoundedRect(fx, fy, frameW, frameH, 22);
 
     this.cellSprites = [];
     for (let r = 0; r < this.session.board.rows; r++) {
