@@ -99,6 +99,7 @@ export class GameScene extends Phaser.Scene {
 
   private popupContainer: Phaser.GameObjects.Container | null = null;
   private countdownTimer: Phaser.Time.TimerEvent | null = null;
+  private matchRewardGranted = false;
   private timeAccum = 0;
 
   constructor(ctx: AppContext) {
@@ -123,6 +124,7 @@ export class GameScene extends Phaser.Scene {
     this.activeTargetPower = null;
     this.draggingPower = null;
     this.powerAnimBusy = false;
+    this.matchRewardGranted = false;
     this.powerHoverCell = null;
     this.highlightedTargetCells = [];
     this.timeAccum = 0;
@@ -1625,68 +1627,9 @@ export class GameScene extends Phaser.Scene {
     this.addPopupButton(root, LOGICAL_W / 2 + 115, 710, 200, 'guiBtnGray', 'NÃO', () => this.showPausePopup());
   }
 
-  /** Tela 4 — Game Over / Continue (mantém tabuleiro escurecido atrás) */
+  /** Unified Game Over / Defeat modal: Continue (with coin icon), Try Again, and Exit all in one screen */
   private showPreFailedPopup(): void {
-    const { config, storage, audio } = this.ctx;
-    const root = this.createPopupBase('FIM DE JOGO?', 500);
-    let remaining = config.failedTimerStart;
-
-    const scoreTxt = this.add
-      .text(LOGICAL_W / 2, 480, `PONTUAÇÃO: ${this.session.scoreTracker.score}`, {
-        fontFamily: FONT,
-        fontSize: '36px',
-        color: '#ffffff',
-        stroke: '#0d152a',
-        strokeThickness: 6,
-      })
-      .setOrigin(0.5);
-
-    const tipTxt = this.add
-      .text(LOGICAL_W / 2, 555, `Dica: Use "Segurar" ou poderes para abrir espaço!\nTempo: ${remaining}s`, {
-        fontFamily: FONT,
-        fontSize: '20px',
-        color: '#b8d0ff',
-        align: 'center',
-        wordWrap: { width: 450 },
-      })
-      .setOrigin(0.5);
-
-    root.add([scoreTxt, tipTxt]);
-
-    // Footer: Desistir (left) and Continuar with coin cost (right)
-    this.addPopupButton(root, LOGICAL_W / 2 - 125, 760, 220, 'guiBtnGray', 'DESISTIR', () => {
-      this.clearPopup();
-      this.session.confirmFail();
-      this.persistClassicIfPlaying();
-      this.showFailedPopup();
-    });
-
-    this.addPopupButton(root, LOGICAL_W / 2 + 125, 760, 230, 'guiBtnGreen', `CONTINUAR (${config.continuePrice} BZ)`, () => {
-      if (!storage.consumeCoins(config.continuePrice)) {
-        this.ctx.modal.showCoinsShop();
-        return;
-      }
-      this.clearPopup();
-      this.session.revive();
-      this.rebuildDeckAndHoldVisuals();
-      this.refreshModeIndicators();
-    });
-
-    this.countdownTimer = this.time.addEvent({
-      delay: 1000,
-      repeat: config.failedTimerStart - 1,
-      callback: () => {
-        remaining--;
-        audio.playSfx('warningTime', 0.5);
-        tipTxt.setText(`Dica: Use "Segurar" ou poderes para abrir espaço!\nTempo: ${remaining}s`);
-        if (remaining <= 0) {
-          this.clearPopup();
-          this.session.confirmFail();
-          this.persistClassicIfPlaying();
-          this.showFailedPopup();
-        }
-      },
-    });
+    this.showFailedPopup();
   }
 
   private computeMatchProgression(won: boolean): {
@@ -1844,7 +1787,7 @@ export class GameScene extends Phaser.Scene {
 
   private addRewardPills(root: Phaser.GameObjects.Container, y: number, coins: number, xp: number): void {
     const items: Array<{ icon: string; text: string; color: string }> = [];
-    if (coins > 0) items.push({ icon: 'guiIconGold', text: `+${coins} BZ`, color: '#ffd54f' });
+    if (coins > 0) items.push({ icon: 'guiIconGold', text: `+${coins}`, color: '#ffd54f' });
     if (xp > 0) items.push({ icon: 'guiIconStarOn', text: `+${xp} XP`, color: '#7dd3fc' });
     if (items.length === 0) return;
 
@@ -1855,61 +1798,132 @@ export class GameScene extends Phaser.Scene {
     items.forEach((it, idx) => {
       const px = startX + idx * (pillW + gap);
       const pill = createCasualCard(this, px, y, pillW, 56, 16, 0x0b224f, 0x38bdf8, 0.96);
-      const icon = this.add.image(px - 56, y, it.icon).setDisplaySize(34, 34);
+      const icon = this.add.image(px - 48, y, it.icon).setDisplaySize(34, 34);
       const txt = this.add
         .text(px + 14, y - 1, it.text, {
           fontFamily: FONT,
-          fontSize: '24px',
+          fontSize: '25px',
           color: it.color,
           stroke: '#07142b',
           strokeThickness: 5,
+          resolution: 2,
         })
         .setOrigin(0.5);
       root.add([pill, icon, txt]);
     });
   }
 
+  /** Unified Defeat / Game Over modal: shows rewards, XP bar, Continue (with coin icon), Try Again, and Exit in one step. */
   private showFailedPopup(): void {
-    const { storage } = this.ctx;
-    if (this.session.mode === 'Classic') {
-      storage.setClassicSave(null);
-    }
-    if (this.session.mode === 'StarHunter') {
+    const { config, storage, audio } = this.ctx;
+    if (this.session.mode === 'StarHunter' && !this.matchRewardGranted) {
       storage.addStars(this.session.getStarProgress().stars);
     }
-    const prog = this.computeMatchProgression(false);
 
-    const root = this.createPopupBase('FIM DE PARTIDA', 560);
+    const prog = this.matchRewardGranted
+      ? {
+          stars: 0,
+          coins: 0,
+          xp: 0,
+          xpResult: {
+            oldLevel: storage.getPlayerLevel(),
+            oldXp: storage.getPlayerXp(),
+            oldXpNeeded: storage.getXpNeeded(),
+            newLevel: storage.getPlayerLevel(),
+            newXp: storage.getPlayerXp(),
+            newXpNeeded: storage.getXpNeeded(),
+            leveledUp: false,
+            levelsGained: [],
+            levelUpRewards: [],
+          },
+        }
+      : this.computeMatchProgression(false);
+    this.matchRewardGranted = true;
+
+    const root = this.createPopupBase('FIM DE JOGO', 640);
     const info = this.add
-      .text(LOGICAL_W / 2, 465, `PONTUAÇÃO: ${this.session.scoreTracker.score}`, {
+      .text(LOGICAL_W / 2, 412, `PONTUAÇÃO: ${this.session.scoreTracker.score}`, {
         fontFamily: FONT,
         fontSize: '36px',
         color: '#ffffff',
         stroke: '#0d152a',
         strokeThickness: 6,
+        resolution: 2,
       })
       .setOrigin(0.5);
     root.add(info);
 
-    this.addRewardPills(root, 545, prog.coins, prog.xp);
+    this.addRewardPills(root, 488, prog.coins, prog.xp);
 
     let levelUpShown = false;
     const triggerLevelUp = () => {
       if (levelUpShown || !prog.xpResult.leveledUp) return;
       levelUpShown = true;
       this.showLevelUpPopup(prog.xpResult, () => {
-        // Stay on failed popup ready to replay or exit
+        // Stay on Game Over modal ready to continue, retry, or exit
       });
     };
 
-    this.addAnimatedXpBar(root, LOGICAL_W / 2, 640, prog.xpResult, triggerLevelUp);
+    this.addAnimatedXpBar(root, LOGICAL_W / 2, 582, prog.xpResult, triggerLevelUp);
 
-    this.addPopupButton(root, LOGICAL_W / 2 - 125, 770, 220, 'guiBtnGray', 'SAIR', () => {
+    // Primary Action: CONTINUAR with real Coin Icon + Price (no "BZ" text)
+    const contY = 716;
+    const contW = 440;
+    const contBg = createGuiButton9Slice(this, LOGICAL_W / 2, contY, contW, 82, 'guiBtnGreen');
+    const contLbl = this.add
+      .text(LOGICAL_W / 2 - 58, contY - 4, 'CONTINUAR', {
+        fontFamily: FONT,
+        fontSize: '28px',
+        color: '#ffffff',
+        stroke: '#0c3b16',
+        strokeThickness: 6,
+        resolution: 2,
+      })
+      .setOrigin(0.5);
+
+    const pricePill = this.add.graphics();
+    pricePill.fillStyle(0x0a2e14, 0.72);
+    pricePill.fillRoundedRect(LOGICAL_W / 2 + 54, contY - 26, 124, 46, 12);
+    pricePill.lineStyle(2, 0x86efac, 0.7);
+    pricePill.strokeRoundedRect(LOGICAL_W / 2 + 54, contY - 26, 124, 46, 12);
+
+    const coinIcon = this.add.image(LOGICAL_W / 2 + 86, contY - 3, 'guiIconGold').setDisplaySize(32, 32);
+    const priceTxt = this.add
+      .text(LOGICAL_W / 2 + 136, contY - 3, `${config.continuePrice}`, {
+        fontFamily: FONT,
+        fontSize: '26px',
+        color: '#ffd54f',
+        stroke: '#07142b',
+        strokeThickness: 5,
+        resolution: 2,
+      })
+      .setOrigin(0.5);
+
+    const contZone = this.add.zone(LOGICAL_W / 2, contY, contW, 82).setInteractive({ useHandCursor: true });
+    contZone.on('pointerup', () => {
+      audio.playSfx('click');
+      if (!storage.consumeCoins(config.continuePrice)) {
+        this.ctx.modal.showCoinsShop(() => {}, 'coins');
+        return;
+      }
       this.clearPopup();
-      this.scene.start(this.session.isGemsOutMode ? 'MainMenu' : 'MainMenu');
+      this.session.revive();
+      this.rebuildDeckAndHoldVisuals();
+      this.refreshModeIndicators();
     });
-    this.addPopupButton(root, LOGICAL_W / 2 + 125, 770, 230, 'guiBtnGreen', 'JOGAR DE NOVO', () => {
+    root.add([contBg, contLbl, pricePill, coinIcon, priceTxt, contZone]);
+
+    // Secondary Actions side-by-side: SAIR (left) & TENTAR DE NOVO (right) — 1 tap, no extra confirmation modal!
+    this.addPopupButton(root, LOGICAL_W / 2 - 115, 822, 210, 'guiBtnGray', 'SAIR', () => {
       this.clearPopup();
+      this.session.confirmFail();
+      if (this.session.mode === 'Classic') storage.setClassicSave(null);
+      this.scene.start('MainMenu');
+    });
+    this.addPopupButton(root, LOGICAL_W / 2 + 115, 822, 210, 'guiBtnBlue', 'TENTAR DE NOVO', () => {
+      this.clearPopup();
+      this.session.confirmFail();
+      if (this.session.mode === 'Classic') storage.setClassicSave(null);
       this.scene.restart();
     });
   }
