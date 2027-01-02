@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import mapChaptersData from "../../data/map-chapters.json";
 import type { AppContext } from "../appContext";
 import {
+  getSafeTopLogicalPx,
   onInstallPromptAvailable,
   shouldAutoPromptInstall,
 } from "../services/pwa";
@@ -74,6 +75,7 @@ export class MainMenuScene extends Phaser.Scene {
   private readonly ctx: AppContext;
   private selectedIndex = 1; // Gems Out is centered and opens first!
   private mapChapterIndex = 0;
+  private safeTop = 0;
   private coinsText!: Phaser.GameObjects.Text;
   private playerNameText!: Phaser.GameObjects.Text;
   private bgImage!: Phaser.GameObjects.Image;
@@ -90,6 +92,7 @@ export class MainMenuScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     const { storage, audio, modal, todayIso } = this.ctx;
+    this.safeTop = getSafeTopLogicalPx();
 
     this.input.once("pointerup", () => audio.startMusic());
 
@@ -156,13 +159,21 @@ export class MainMenuScene extends Phaser.Scene {
   private createTopBar(width: number): void {
     const { storage, audio, modal } = this.ctx;
 
+    const topOffset = this.safeTop;
     const barH = 100;
-    const centerY = 54;
+    const centerY = topOffset + 54;
     const bar = this.add.graphics().setDepth(20);
+
+    // Smooth camera/notch top fade with no UI content inside the Dynamic Island area
+    if (topOffset > 0) {
+      bar.fillGradientStyle(0x030b1c, 0x030b1c, 0x061b40, 0x061b40, 1, 1, 0.94, 0.94);
+      bar.fillRect(0, 0, width, topOffset);
+    }
+
     bar.fillStyle(0x061b40, 0.84);
-    bar.fillRect(0, 0, width, barH);
+    bar.fillRect(0, topOffset, width, barH);
     bar.lineStyle(2, 0x1d4ed8, 0.45);
-    bar.lineBetween(0, barH, width, barH);
+    bar.lineBetween(0, topOffset + barH, width, topOffset + barH);
 
     // LEFT: Player Level Shield + Name + Real XP Progress Bar (aligned cleanly with Coin Bar)
     const playerLevel = storage.getPlayerLevel();
@@ -170,7 +181,7 @@ export class MainMenuScene extends Phaser.Scene {
     const xpNeeded = storage.getXpNeeded();
     const shieldX = 46;
     const xpBarX = 52;
-    const xpBarY = 64;
+    const xpBarY = topOffset + 64;
     const xpBarW = 204;
     const xpBarH = 30;
     const xpRatio = Math.max(0, Math.min(1, playerXp / Math.max(1, xpNeeded)));
@@ -230,12 +241,13 @@ export class MainMenuScene extends Phaser.Scene {
       .setDepth(24);
 
     this.playerNameText = this.add
-      .text(84, 32, storage.snapshot.playerName, {
+      .text(84, topOffset + 32, storage.snapshot.playerName, {
         fontFamily: GUI_FONT,
         fontSize: "20px",
         color: "#ffffff",
         stroke: "#050d1c",
         strokeThickness: 5,
+        resolution: 2,
       })
       .setOrigin(0, 0.5)
       .setDepth(23);
@@ -247,6 +259,7 @@ export class MainMenuScene extends Phaser.Scene {
         color: "#ffffff",
         stroke: "#050d1c",
         strokeThickness: 4,
+        resolution: 2,
       })
       .setOrigin(0.5)
       .setDepth(23);
@@ -356,11 +369,12 @@ export class MainMenuScene extends Phaser.Scene {
 
   private createSideShortcuts(width: number): void {
     const { audio, modal, storage } = this.ctx;
+    const topOff = this.safeTop;
 
     // Left stack (3 tiles)
     this.createSideTile(
       56,
-      200,
+      200 + topOff,
       "guiPictoRefresh",
       "SPIN",
       0xf59e0b,
@@ -372,7 +386,7 @@ export class MainMenuScene extends Phaser.Scene {
     );
     this.createSideTile(
       56,
-      308,
+      308 + topOff,
       "guiIconAd",
       storage.snapshot.noAds ? "VIP" : "NO ADS",
       storage.snapshot.noAds ? 0x22c55e : 0xef4444,
@@ -381,7 +395,7 @@ export class MainMenuScene extends Phaser.Scene {
         modal.showCoinsShop(() => this.refreshHud(), "coins");
       },
     );
-    this.createSideTile(56, 416, "guiIconGift", "DIÁRIO", 0x22c55e, () => {
+    this.createSideTile(56, 416 + topOff, "guiIconGift", "DIÁRIO", 0x22c55e, () => {
       audio.playSfx("click");
       modal.showDailyBonus(() => this.refreshHud());
     });
@@ -389,7 +403,7 @@ export class MainMenuScene extends Phaser.Scene {
     // Right stack (3 tiles)
     this.createSideTile(
       width - 56,
-      200,
+      200 + topOff,
       "guiIconBag",
       "ITENS",
       0xa855f7,
@@ -402,7 +416,7 @@ export class MainMenuScene extends Phaser.Scene {
     );
     this.createSideTile(
       width - 56,
-      308,
+      308 + topOff,
       "guiIconShop",
       "LOJA",
       0x38bdf8,
@@ -413,7 +427,7 @@ export class MainMenuScene extends Phaser.Scene {
     );
     this.createSideTile(
       width - 56,
-      416,
+      416 + topOff,
       "guiIconTrophy",
       "RANK",
       0xfacc15,
@@ -695,7 +709,7 @@ export class MainMenuScene extends Phaser.Scene {
     this.setCoverBg(biome.bgKey);
 
     // Chapter Header pill (shows current chapter & biome name)
-    const chapY = 148;
+    const chapY = 148 + this.safeTop;
     const chapPill = createHudPill(this, width / 2, chapY, 330, 44, 0xffd54f);
     const chapTxt = this.add
       .text(
@@ -982,16 +996,17 @@ export class MainMenuScene extends Phaser.Scene {
         this.selectorContainer.add(div);
 
         const icon = this.add
-          .image(cx, barTop + 42, m.icon)
+          .image(cx, barTop + 40, m.icon)
           .setDisplaySize(46, 46)
           .setAlpha(0.88);
         const idleLabel = this.add
-          .text(cx, height - 20, m.title, {
+          .text(cx, height - 22, m.title, {
             fontFamily: GUI_FONT,
-            fontSize: "16px",
-            color: "#b8d0ff",
+            fontSize: "18px",
+            color: "#d4e4ff",
             stroke: "#040d21",
-            strokeThickness: 4,
+            strokeThickness: 5,
+            resolution: 2,
           })
           .setOrigin(0.5);
         this.selectorContainer.add([icon, idleLabel]);
@@ -1027,15 +1042,16 @@ export class MainMenuScene extends Phaser.Scene {
         });
 
         const icon = this.add
-          .image(cx, raisedTop + 48, m.icon)
+          .image(cx, raisedTop + 46, m.icon)
           .setDisplaySize(64, 64);
         const label = this.add
           .text(cx, height - 24, m.title, {
             fontFamily: GUI_FONT,
-            fontSize: "22px",
+            fontSize: "23px",
             color: "#ffffff",
             stroke: "#061229",
             strokeThickness: 6,
+            resolution: 2,
           })
           .setOrigin(0.5);
 

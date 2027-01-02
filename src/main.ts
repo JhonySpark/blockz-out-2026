@@ -23,7 +23,9 @@ const game = new Phaser.Game({
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
   width: 720,
   height: computeResponsiveHeight(),
-  backgroundColor: '#061b40',
+  backgroundColor: '#041029',
+  antialias: true,
+  roundPixels: true,
   pixelArt: false,
   scale: {
     mode: Phaser.Scale.FIT,

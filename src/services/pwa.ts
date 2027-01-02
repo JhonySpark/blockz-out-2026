@@ -93,20 +93,52 @@ export async function requestMobileFullscreen(): Promise<void> {
 }
 
 /**
+ * Measures the device's top safe-area inset (Dynamic Island / notch) and converts it
+ * into Phaser logical pixels (for logical width 720). Returns 0 on desktop or devices
+ * without a top cutout.
+ */
+export function getSafeTopLogicalPx(): number {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return 0;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;height:env(safe-area-inset-top,0px);width:0;pointer-events:none;visibility:hidden;';
+  document.body.appendChild(probe);
+  const cssInsetTop = probe.getBoundingClientRect().height || 0;
+  probe.remove();
+
+  const viewW = Math.max(1, window.innerWidth || 390);
+  if (cssInsetTop > 0) {
+    return Math.min(130, Math.round((cssInsetTop + 6) * (720 / viewW)));
+  }
+  if (isIosDevice() && isStandalonePwa() && window.screen.height >= 800) {
+    return 86;
+  }
+  return 0;
+}
+
+/**
  * Computes responsive logical game height for fixed logical width (720px).
- * On tall mobile portrait screens (e.g. iPhone 9:19.5, Android 9:20), expands height
- * up to 1680px so the game fills 100% of the screen edge-to-edge with zero letterboxing.
- * On desktop / 9:16 screens, keeps the classic 720x1280 frame.
+ * On tall mobile portrait screens (e.g. iPhone 16 Pro Max 9:19.5, Android 9:20), expands
+ * height up to 1800px so the game fills 100% of the physical viewport edge-to-edge with
+ * zero bottom/top letterboxing.
  */
 export function computeResponsiveHeight(): number {
   if (typeof window === 'undefined') return 1280;
+  const shell = document.getElementById('game-shell');
   const vv = window.visualViewport;
-  const w = vv ? vv.width : window.innerWidth;
-  const h = vv ? vv.height : window.innerHeight;
+  const standalone = isStandalonePwa();
+
+  const rect = shell?.getBoundingClientRect();
+  const w = rect && rect.width > 0 ? rect.width : standalone ? window.innerWidth : vv?.width ?? window.innerWidth;
+  const h = standalone
+    ? Math.max(rect?.height ?? 0, window.innerHeight, document.documentElement.clientHeight)
+    : rect && rect.height > 0
+      ? rect.height
+      : vv?.height ?? window.innerHeight;
+
   if (w <= 0 || h <= 0) return 1280;
   const aspect = h / w;
   if (aspect > 1280 / 720) {
-    return Math.min(1680, Math.max(1280, Math.round(720 * aspect)));
+    return Math.min(1800, Math.max(1280, Math.round(720 * aspect)));
   }
   return 1280;
 }
@@ -135,16 +167,21 @@ export function initPwaAndMobileViewport(game: Phaser.Game): void {
     installListeners.forEach(cb => cb());
   });
 
-  // 3. Keep canvas tightly fitted inside visible mobile viewport (handles URL bar show/hide)
+  // 3. Keep canvas tightly fitted inside visible mobile viewport (handles URL bar & iOS PWA)
   const shell = document.getElementById('game-shell');
   const syncViewportSize = () => {
-    const vv = window.visualViewport;
-    if (shell && vv) {
-      shell.style.height = `${Math.round(vv.height)}px`;
-      shell.style.width = `${Math.round(vv.width)}px`;
+    if (shell) {
+      if (isStandalonePwa()) {
+        // In iOS/Android standalone PWA, let CSS `top:0; bottom:0; height:100lvh` fill 100% edge-to-edge
+        shell.style.height = '';
+        shell.style.width = '';
+      } else if (window.visualViewport) {
+        shell.style.height = `${Math.round(window.visualViewport.height)}px`;
+        shell.style.width = `${Math.round(window.visualViewport.width)}px`;
+      }
     }
     const targetH = computeResponsiveHeight();
-    if (Math.abs(game.scale.height - targetH) >= 8) {
+    if (Math.abs(game.scale.height - targetH) >= 4) {
       game.scale.setGameSize(720, targetH);
       const active = game.scene.getScenes(true)[0];
       if (active && active.scene.key !== 'Game') {
@@ -162,7 +199,10 @@ export function initPwaAndMobileViewport(game: Phaser.Game): void {
   window.addEventListener('orientationchange', () => {
     setTimeout(syncViewportSize, 150);
   });
-  game.events.once('ready', syncViewportSize);
+  game.events.once('ready', () => {
+    syncViewportSize();
+    setTimeout(syncViewportSize, 250);
+  });
 
   // 4. On mobile browsers (outside standalone PWA), request fullscreen on first user tap
   if (isMobileDevice() && !isStandalonePwa()) {

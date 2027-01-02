@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blockz-out-v1';
+const CACHE_NAME = 'blockz-out-v3';
 
 self.addEventListener('install', event => {
   self.skipWaiting();

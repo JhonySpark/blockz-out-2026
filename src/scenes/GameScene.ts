@@ -14,6 +14,7 @@ import {
   spawnFuseSparks,
 } from '../game/vfx';
 import { seedFrom } from '../hook';
+import { getSafeTopLogicalPx } from '../services/pwa';
 import {
   createCasualCard,
   createGuiButton9Slice,
@@ -23,7 +24,7 @@ import {
 } from '../ui/guiHelpers';
 
 const LOGICAL_W = 720;
-const BOARD_MAX_PX = 560;
+const BOARD_MAX_PX = 624;
 const HOLD_X = 600;
 const DRAG_VERTICAL_OFFSET = 130;
 const FONT = GUI_FONT;
@@ -47,8 +48,11 @@ export class GameScene extends Phaser.Scene {
   private boardLeft = 68;
   private boardTop = 213;
   private boardCenterY = 528;
+  private headerTopY = 8;
+  private stripY = 178;
   private deckY = 944;
   private powerY = 1152;
+  private safeTop = 0;
 
   private cellSprites: Array<Array<{ block: Phaser.GameObjects.Image | null; bonus: Phaser.GameObjects.Image | null }>> = [];
   private previewSprites: Phaser.GameObjects.Image[] = [];
@@ -180,18 +184,41 @@ export class GameScene extends Phaser.Scene {
 
   private computeBoardMetrics(): void {
     const h = this.scale.height;
-    this.powerY = h - 128;
-    this.deckY = this.powerY - 208;
-    const availTop = 224;
-    const availBottom = this.deckY - 94;
-    this.boardCenterY = Math.floor((availTop + availBottom) / 2);
+    this.safeTop = getSafeTopLogicalPx();
+
+    const availH = Math.max(1160, h - this.safeTop);
+
+    const headerH = 104;
+    const gapHeaderToStrip = 18;
+    const stripH = 78;
+    const gapStripToBoard = 22;
+    const framePad = 44; // 20px top + 24px bottom
+    const gapBoardToDeck = 24;
+    const deckH = 168;
+    const gapDeckToPower = 24;
+    const powerH = 128;
+
+    const fixedChromeH =
+      headerH + gapHeaderToStrip + stripH + gapStripToBoard + framePad + gapBoardToDeck + deckH + gapDeckToPower + powerH;
+    const maxBoardForHeight = availH - fixedChromeH - 24;
+    const targetBoardPx = Math.min(BOARD_MAX_PX, Math.max(512, maxBoardForHeight));
 
     const maxDim = Math.max(this.session.board.rows, this.session.board.columns);
-    this.cellSize = Math.floor(BOARD_MAX_PX / maxDim);
+    this.cellSize = Math.floor(targetBoardPx / maxDim);
     const boardW = this.cellSize * this.session.board.columns;
     const boardH = this.cellSize * this.session.board.rows;
+
+    // Center the ENTIRE gameplay stack vertically in the usable screen area
+    const totalStackH = fixedChromeH + boardH;
+    const stackTop = Math.floor(this.safeTop + Math.max(8, (availH - totalStackH) / 2));
+
+    this.headerTopY = stackTop;
+    this.stripY = Math.floor(stackTop + headerH + gapHeaderToStrip + stripH / 2);
     this.boardLeft = Math.floor((LOGICAL_W - boardW) / 2);
-    this.boardTop = Math.floor(this.boardCenterY - boardH / 2);
+    this.boardTop = Math.floor(stackTop + headerH + gapHeaderToStrip + stripH + gapStripToBoard + 20);
+    this.boardCenterY = Math.floor(this.boardTop + boardH / 2);
+    this.deckY = Math.floor(this.boardTop + boardH + 24 + gapBoardToDeck + deckH / 2);
+    this.powerY = Math.floor(this.deckY + deckH / 2 + gapDeckToPower + powerH / 2);
   }
 
   private getModeTitle(): string {
@@ -219,53 +246,63 @@ export class GameScene extends Phaser.Scene {
     this.starMarkerText = null;
     this.starTargetText = null;
 
-    // --- 1. TOP SCORE / LEVEL HEADER PANEL (matches Reference Images 1, 3, 4) ---
+    // Smooth camera/notch top fade with no UI content inside the Dynamic Island area
+    if (this.safeTop > 0) {
+      const topFade = this.add.graphics().setDepth(15);
+      topFade.fillGradientStyle(0x030b1c, 0x030b1c, 0x061b40, 0x061b40, 0.96, 0.96, 0, 0);
+      topFade.fillRect(0, 0, LOGICAL_W, this.safeTop + 24);
+    }
+
+    // --- 1. TOP SCORE / LEVEL HEADER PANEL (part of the vertically centered gameplay stack) ---
+    const hdrTop = this.headerTopY;
     const panelW = 616;
-    const panelY = 66;
+    const panelY = hdrTop + 58;
     createCasualCard(this, LOGICAL_W / 2, panelY, panelW, 92, 20, 0x0e44a3, 0x081a3d, 0.98);
 
     // Top notch badge ("PONTUAÇÃO" or "GEMS OUT")
     const notchG = this.add.graphics();
     notchG.fillStyle(0x0e44a3, 1);
-    notchG.fillRoundedRect(LOGICAL_W / 2 - 98, 8, 196, 30, 12);
+    notchG.fillRoundedRect(LOGICAL_W / 2 - 98, hdrTop, 196, 30, 12);
     notchG.lineStyle(2.5, 0x081a3d, 1);
-    notchG.strokeRoundedRect(LOGICAL_W / 2 - 98, 8, 196, 30, 12);
+    notchG.strokeRoundedRect(LOGICAL_W / 2 - 98, hdrTop, 196, 30, 12);
 
     this.add
-      .text(LOGICAL_W / 2, 23, isGems ? 'GEMS OUT' : 'PONTUAÇÃO', {
+      .text(LOGICAL_W / 2, hdrTop + 15, isGems ? 'GEMS OUT' : 'PONTUAÇÃO', {
         fontFamily: FONT,
         fontSize: '18px',
         color: '#ffb020',
         stroke: '#07142b',
         strokeThickness: 5,
+        resolution: 2,
       })
       .setOrigin(0.5);
 
     // Decorative side diamonds flanking the main value
     for (const dx of [-155, 155]) {
-      const d = this.add.rectangle(LOGICAL_W / 2 + dx, 70, 18, 18, 0x60a5fa, 1).setAngle(45);
+      const d = this.add.rectangle(LOGICAL_W / 2 + dx, hdrTop + 62, 18, 18, 0x60a5fa, 1).setAngle(45);
       d.setStrokeStyle(2, 0x07142b, 1);
     }
 
     // Main centered value (Score or LV X)
     this.scoreText = this.add
-      .text(LOGICAL_W / 2, 71, isGems ? `LV ${this.session.levelNumber}` : `${this.session.scoreTracker.score}`, {
+      .text(LOGICAL_W / 2, hdrTop + 63, isGems ? `LV ${this.session.levelNumber}` : `${this.session.scoreTracker.score}`, {
         fontFamily: FONT,
         fontSize: '46px',
         color: '#ffffff',
         stroke: '#07142b',
         strokeThickness: 9,
+        resolution: 2,
       })
       .setOrigin(0.5);
 
     // Pause Button on top-right inside header panel
     const pauseX = LOGICAL_W / 2 + panelW / 2 - 46;
-    const pauseContainer = this.add.container(pauseX, 68);
+    const pauseContainer = this.add.container(pauseX, hdrTop + 60);
     pauseContainer.add([
       this.add.image(0, 0, 'guiBtnCircleNavy').setDisplaySize(58, 58),
       this.add.image(0, -1, 'guiPictoPause').setDisplaySize(26, 26),
     ]);
-    const pauseBtn = this.add.zone(pauseX, 68, 66, 66).setInteractive({ useHandCursor: true });
+    const pauseBtn = this.add.zone(pauseX, hdrTop + 60, 66, 66).setInteractive({ useHandCursor: true });
     pauseBtn.on('pointerdown', () => pauseContainer.setScale(0.92));
     pauseBtn.on('pointerout', () => pauseContainer.setScale(1));
     pauseBtn.on('pointerup', () => {
@@ -276,8 +313,8 @@ export class GameScene extends Phaser.Scene {
       this.showPausePopup();
     });
 
-    // --- 2. INTEGRATED MODE BAR DIRECTLY ABOVE THE BOARD (y = 178) ---
-    const stripY = 178;
+    // --- 2. INTEGRATED MODE BAR DIRECTLY ABOVE THE BOARD ---
+    const stripY = this.stripY;
     createCasualCard(this, LOGICAL_W / 2, stripY, 616, 78, 18, 0x164a9e, 0x38bdf8, 0.94);
 
     this.targetContainer = this.add.container(LOGICAL_W / 2, stripY);
@@ -455,7 +492,7 @@ export class GameScene extends Phaser.Scene {
       this.updateSliderWidth(sp.ratio);
       if (this.starMarkerContainer) {
         const markerX = this.barTrackLeft + Math.max(24, (this.barTrackW - 6) * sp.ratio);
-        this.starMarkerContainer.setPosition(markerX, 178);
+        this.starMarkerContainer.setPosition(markerX, this.stripY);
       }
       this.starMarkerText?.setText(`${score}`);
       this.starTargetText?.setText(`${sp.nextThreshold}`);
@@ -994,10 +1031,11 @@ export class GameScene extends Phaser.Scene {
       const label = this.add
         .text(0, 26, p.label, {
           fontFamily: FONT,
-          fontSize: '15px',
+          fontSize: '16px',
           color: isActive ? '#3b2400' : '#ffffff',
           stroke: '#061229',
           strokeThickness: isActive ? 0 : 4,
+          resolution: 2,
         })
         .setOrigin(0.5);
 
@@ -1143,7 +1181,7 @@ export class GameScene extends Phaser.Scene {
     this.targetHintText = this.add
       .text(
         LOGICAL_W / 2,
-        232,
+        this.stripY + 48,
         id === 'bomb'
           ? 'ARRASTE OU TOQUE NO TABULEIRO • EXPLOSÃO 3×3'
           : 'ARRASTE OU TOQUE EM UM BLOCO PARA QUEBRAR',
