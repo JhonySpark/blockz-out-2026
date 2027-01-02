@@ -24,8 +24,11 @@ import {
 } from '../ui/guiHelpers';
 
 const LOGICAL_W = 720;
+const CONTENT_W = 664;
+const CONTENT_LEFT = (LOGICAL_W - CONTENT_W) / 2; // 28
 const BOARD_MAX_PX = 624;
-const HOLD_X = 600;
+const DECK_SLOT_XS = [115, 279, 443];
+const HOLD_X = 620;
 const DRAG_VERTICAL_OFFSET = 130;
 const FONT = GUI_FONT;
 
@@ -253,9 +256,9 @@ export class GameScene extends Phaser.Scene {
       topFade.fillRect(0, 0, LOGICAL_W, this.safeTop + 24);
     }
 
-    // --- 1. TOP SCORE / LEVEL HEADER PANEL (part of the vertically centered gameplay stack) ---
+    // --- 1. TOP SCORE / LEVEL HEADER PANEL (aligned to CONTENT_W = 664) ---
     const hdrTop = this.headerTopY;
-    const panelW = 616;
+    const panelW = CONTENT_W;
     const panelY = hdrTop + 58;
     createCasualCard(this, LOGICAL_W / 2, panelY, panelW, 92, 20, 0x0e44a3, 0x081a3d, 0.98);
 
@@ -313,9 +316,9 @@ export class GameScene extends Phaser.Scene {
       this.showPausePopup();
     });
 
-    // --- 2. INTEGRATED MODE BAR DIRECTLY ABOVE THE BOARD ---
+    // --- 2. INTEGRATED MODE BAR DIRECTLY ABOVE THE BOARD (aligned to CONTENT_W = 664) ---
     const stripY = this.stripY;
-    createCasualCard(this, LOGICAL_W / 2, stripY, 616, 78, 18, 0x164a9e, 0x38bdf8, 0.94);
+    createCasualCard(this, LOGICAL_W / 2, stripY, CONTENT_W, 78, 18, 0x164a9e, 0x38bdf8, 0.94);
 
     this.targetContainer = this.add.container(LOGICAL_W / 2, stripY);
 
@@ -429,15 +432,15 @@ export class GameScene extends Phaser.Scene {
 
     this.refreshModeIndicators();
 
-    // Deck Tray backdrop (organizes the 3 piece slots visually)
-    createCasualCard(this, 272, this.deckY, 476, 162, 22, 0x071738, 0x2563eb, 0.78);
+    // Deck Tray backdrop (left: 28, width: 502) + 18px gap + Hold card (width: 144, right: 692) = 664px exact
+    createCasualCard(this, CONTENT_LEFT + 251, this.deckY, 502, 168, 22, 0x071738, 0x2563eb, 0.78);
 
-    // Bottom Power-Up Dock backdrop
+    // Bottom Power-Up Dock backdrop (aligned to CONTENT_W = 664)
     const pDock = this.add.graphics();
     pDock.fillStyle(0x061430, 0.85);
-    pDock.fillRoundedRect(24, this.powerY - 64, LOGICAL_W - 48, 128, 24);
+    pDock.fillRoundedRect(CONTENT_LEFT, this.powerY - 64, CONTENT_W, 128, 24);
     pDock.lineStyle(2, 0x2563eb, 0.75);
-    pDock.strokeRoundedRect(24, this.powerY - 64, LOGICAL_W - 48, 128, 24);
+    pDock.strokeRoundedRect(CONTENT_LEFT, this.powerY - 64, CONTENT_W, 128, 24);
   }
 
   private formatClock(seconds: number): string {
@@ -931,7 +934,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private rebuildDeckAndHoldVisuals(): void {
-    const slotXs = [122, 272, 422];
+    const slotXs = DECK_SLOT_XS;
     const miniSize = 31;
 
     for (let i = 0; i < 3; i++) {
@@ -959,12 +962,12 @@ export class GameScene extends Phaser.Scene {
     this.holdHighlightRect = null;
     this.isHoveringHold = false;
     const hc = this.add.container(HOLD_X, this.deckY);
-    const holdBg = createCasualCard(this, 0, 0, 138, 168, 22, 0x0b214d, 0x38bdf8, 0.94);
+    const holdBg = createCasualCard(this, 0, 0, 144, 168, 22, 0x0b214d, 0x38bdf8, 0.94);
     const holdGlow = this.add.graphics();
     holdGlow.fillStyle(0x22c55e, 0.2);
-    holdGlow.fillRoundedRect(-69, -84, 138, 168, 22);
+    holdGlow.fillRoundedRect(-72, -84, 144, 168, 22);
     holdGlow.lineStyle(5, 0x4ade80, 1);
-    holdGlow.strokeRoundedRect(-69, -84, 138, 168, 22);
+    holdGlow.strokeRoundedRect(-72, -84, 144, 168, 22);
     holdGlow.setVisible(false);
     this.holdHighlightRect = holdGlow;
     const holdTitle = this.add
@@ -1010,8 +1013,8 @@ export class GameScene extends Phaser.Scene {
     this.powerBarContainer.removeAll(true);
     const { storage, audio, modal } = this.ctx;
 
-    const startX = 126;
-    const stepX = 156;
+    const startX = 120;
+    const stepX = 160;
 
     POWER_META.forEach((p, idx) => {
       const x = startX + idx * stepX;
@@ -1021,8 +1024,8 @@ export class GameScene extends Phaser.Scene {
       const btn = this.add.container(x, this.powerY);
       const isBomb = p.id === 'bomb';
       const bg = isActive
-        ? createGuiButton9Slice(this, 0, 0, 132, 104, 'guiBtnYellow')
-        : createCasualCard(this, 0, 0, 132, 104, 18, 0x0e285c, p.color, 0.96);
+        ? createGuiButton9Slice(this, 0, 0, 142, 104, 'guiBtnYellow')
+        : createCasualCard(this, 0, 0, 142, 104, 18, 0x0e285c, p.color, 0.96);
 
       const children: Phaser.GameObjects.GameObject[] = [bg];
 
@@ -1104,7 +1107,7 @@ export class GameScene extends Phaser.Scene {
 
   private activatePowerUp(id: PowerUpId, pointer?: Phaser.Input.Pointer): void {
     const { storage, audio } = this.ctx;
-    const slotXs = [122, 272, 422];
+    const slotXs = DECK_SLOT_XS;
 
     if (id === 'rotate') {
       if (this.powerAnimBusy) return;
@@ -1523,9 +1526,12 @@ export class GameScene extends Phaser.Scene {
     this.clearPopup();
     this.ctx.audio.playSfx('bannerIn');
 
-    const root = this.add.container(0, 0).setDepth(100);
     const h = this.scale.height;
+    const offsetY = Math.round((h - 1280) / 2);
+    const wrapper = this.add.container(0, 0).setDepth(100);
     const dim = this.add.rectangle(LOGICAL_W / 2, h / 2, LOGICAL_W, h, 0x060a16, 0.78).setInteractive();
+    const content = this.add.container(0, offsetY);
+
     const card = this.add.nineslice(LOGICAL_W / 2, 620, 'guiPopupNavy', undefined, 550, height, 26, 26, 25, 39);
     const ribbon = createGuiRibbon9Slice(this, LOGICAL_W / 2, 620 - height / 2 + 10, 400, 70);
 
@@ -1539,9 +1545,10 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    root.add([dim, card, ribbon, heading]);
-    this.popupContainer = root;
-    return root;
+    content.add([card, ribbon, heading]);
+    wrapper.add([dim, content]);
+    this.popupContainer = wrapper;
+    return content;
   }
 
   private addPopupButton(
@@ -1912,12 +1919,14 @@ export class GameScene extends Phaser.Scene {
 
     const prog = this.computeMatchProgression(true);
 
-    const root = this.add.container(0, 0).setDepth(100);
-    this.popupContainer = root;
-
     const h = this.scale.height;
+    const offsetY = Math.round((h - 1280) / 2);
+    const wrapper = this.add.container(0, 0).setDepth(100);
+    this.popupContainer = wrapper;
+
     const dim = this.add.rectangle(LOGICAL_W / 2, h / 2, LOGICAL_W, h, 0x050a18, 0.86).setInteractive();
-    root.add(dim);
+    const root = this.add.container(0, offsetY);
+    wrapper.add([dim, root]);
 
     // Top Orange Ribbon with stars on both ends (Reference Image 1)
     const ribbonY = 232;
@@ -2048,20 +2057,25 @@ export class GameScene extends Phaser.Scene {
     const { audio } = this.ctx;
     audio.playSfx('spinBonus');
 
-    const overlay = this.add.container(0, 0).setDepth(160).setAlpha(0);
+    const h = this.scale.height;
+    const offsetY = Math.round((h - 1280) / 2);
+    const splitY = 760 + offsetY;
+    const wrapper = this.add.container(0, 0).setDepth(160).setAlpha(0);
     this.tweens.add({
-      targets: overlay,
+      targets: wrapper,
       alpha: 1,
       duration: 220,
       ease: 'Cubic.easeOut',
     });
 
     // Two-tone royal navy backdrop matching Reference Image 2 (covers any dynamic height)
-    const h = this.scale.height;
-    const topBg = this.add.rectangle(LOGICAL_W / 2, 410, LOGICAL_W, 820, 0x0c3470, 0.98).setInteractive();
-    const bottomH = Math.max(520, h - 760);
-    const bottomBg = this.add.rectangle(LOGICAL_W / 2, 760 + bottomH / 2, LOGICAL_W, bottomH, 0x071a3b, 0.99);
-    const dividerLine = this.add.rectangle(LOGICAL_W / 2, 760, LOGICAL_W, 4, 0x1d4ed8, 0.55);
+    const topBg = this.add.rectangle(LOGICAL_W / 2, splitY / 2, LOGICAL_W, splitY, 0x0c3470, 0.98).setInteractive();
+    const bottomH = Math.max(400, h - splitY);
+    const bottomBg = this.add.rectangle(LOGICAL_W / 2, splitY + bottomH / 2, LOGICAL_W, bottomH, 0x071a3b, 0.99);
+    const dividerLine = this.add.rectangle(LOGICAL_W / 2, splitY, LOGICAL_W, 4, 0x1d4ed8, 0.55);
+
+    const overlay = this.add.container(0, offsetY);
+    wrapper.add([topBg, bottomBg, dividerLine, overlay]);
 
     // Rotating cyan-blue light burst blooming behind shield
     const rays = this.add
@@ -2298,9 +2312,6 @@ export class GameScene extends Phaser.Scene {
     const rightLine = this.add.rectangle(LOGICAL_W / 2 + 165, rewY, 130, 3, 0x3b82f6, 0.65);
 
     overlay.add([
-      topBg,
-      bottomBg,
-      dividerLine,
       rays,
       glow,
       impactRing,
@@ -2375,7 +2386,7 @@ export class GameScene extends Phaser.Scene {
 
     // Bright Green "CONTINUAR" button at bottom
     this.addPopupButton(overlay, LOGICAL_W / 2, 1110, 340, 'guiBtnGreen', 'CONTINUAR', () => {
-      overlay.destroy();
+      wrapper.destroy();
       onContinue();
     });
   }
